@@ -32,6 +32,8 @@ inclusion: manual
 
 **重要**: リリース PR では `MARKETING_VERSION` と `CURRENT_PROJECT_VERSION` の bump を必ず確認。これは `release-version-bump-check` skill の領域。
 
+**出す単位** (2026-11-29、v1.1.7 の振り返りでオーナーが決定): 利用者に見えるテーマが 1 つ merge されたら、その版を出す。ほかのテーマがまとまるのを待たない。1.1.6 は 7 日・4 件で出せたが、1.1.7 は 29 日・10 件になり、おまけ (#279) は merge から公開まで 16 日待った (`docs/releases/RELEASE_v1.1.7.md` § 5)。triage では、未出荷の変更に完成したテーマが 1 つあれば、表の先頭に「リリース issue を切る」を候補として置く (`release-status.sh` の「30 日超 + feat/fix ≥ 1」は、それでも漏れたときの下限)。
+
 ## ラベル運用
 
 リポジトリで使われているラベル (`gh label list`):
