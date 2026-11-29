@@ -155,6 +155,52 @@ final class TaskManagementViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.tasks.map(\.name), ["ん最近", "あ昔人気"])
     }
 
+    // MARK: - 今日の記録を午前中にも数える (#339)
+
+    /// 記録画面からの記録は、その日の 12:00 で保存される (`RecordViewModel.normalizeToNoon`)。
+    /// 終わりが「今の時刻」だと、午前中は今日の記録が数に入らない。日付は端末のカレンダーで固定する。
+    private func localDate(day: Int, hour: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour))!
+    }
+
+    private func makeRecord(taskId: UUID, at date: Date) -> HelpRecord {
+        HelpRecord(id: UUID(), childId: UUID(), helpTaskId: taskId, recordedAt: date)
+    }
+
+    func testSortByFrequencyCountsTodaysNoonRecordsInTheMorning() async {
+        let today = makeTask(name: "ん今日", sortOrder: 0)
+        let yesterday = makeTask(name: "あ昨日", sortOrder: 1)
+        mockTaskRepository.tasks = [today, yesterday]
+        mockRecordRepository.records = [
+            makeRecord(taskId: today.id, at: localDate(day: 15, hour: 12)),
+            makeRecord(taskId: today.id, at: localDate(day: 15, hour: 12)),
+            makeRecord(taskId: yesterday.id, at: localDate(day: 14, hour: 12))
+        ]
+        await viewModel.loadTasks()
+
+        await viewModel.sortByFrequency(now: localDate(day: 15, hour: 8))
+
+        XCTAssertEqual(viewModel.tasks.map(\.name), ["ん今日", "あ昨日"],
+                       "8:00 の時点で、今日の 12:00 の記録 2 件が数に入る")
+    }
+
+    func testSortByFrequencyExcludesTomorrowsRecords() async {
+        let tomorrow = makeTask(name: "あ明日", sortOrder: 0)
+        let today = makeTask(name: "ん今日", sortOrder: 1)
+        mockTaskRepository.tasks = [tomorrow, today]
+        mockRecordRepository.records = [
+            makeRecord(taskId: tomorrow.id, at: localDate(day: 16, hour: 0)),
+            makeRecord(taskId: tomorrow.id, at: localDate(day: 16, hour: 12)),
+            makeRecord(taskId: today.id, at: localDate(day: 15, hour: 12))
+        ]
+        await viewModel.loadTasks()
+
+        await viewModel.sortByFrequency(now: localDate(day: 15, hour: 8))
+
+        XCTAssertEqual(viewModel.tasks.map(\.name), ["ん今日", "あ明日"],
+                       "明日の 0:00 ちょうど・明日の 12:00 の記録は数えない")
+    }
+
     func testSortByFrequencyBreaksTiesByName() async {
         let nameB = makeTask(name: "B", sortOrder: 0)
         let nameA = makeTask(name: "A", sortOrder: 1)
