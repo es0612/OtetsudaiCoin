@@ -1,0 +1,43 @@
+name: Published Version Check
+
+# App Store で公開中の version と main の MARKETING_VERSION を毎朝比べる (#306 候補 #9)。
+# 公開中より高くなければ失敗させ、失敗メールで「次のパッチへ bump する PR を先に merge する」よう知らせる。
+# train-open-check.yml は最新の v* タグと比べるので、タグを打つ前 (公開直後〜bump まで) の
+# 「公開された・bump なし」は検出できない。公開から bump までの遅れは 3 版続いた (1.1.6: 12 日 / 1.1.7: 5 日)。
+# 詳細は scripts/published-version-check.sh を参照。
+#
+# 定期実行の失敗通知は、この workflow の cron の行を最後に変えたユーザーに届く。
+# 公開リポジトリでは、60 日間リポジトリに動きがないと定期実行は自動で止まる。
+# 混雑時は遅れることがあり (毎時 0 分は特に混む)、混み具合によってはジョブが捨てられることもある。
+# (GitHub Docs「Events that trigger workflows」の schedule の節と reusables/actions/schedule-delay。2026-11-29 に原文で確認)
+
+on:
+  schedule:
+    - cron: '17 21 * * *'  # 毎日 21:17 UTC = 翌 6:17 JST (毎時 0 分は混んで遅れやすいので避ける)
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'scripts/published-version-check.sh'
+      - 'scripts/testdata/published-version-check/**'
+      - '.github/workflows/published-version-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Verify version is above the published one
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 答えの分かっている fixture で、終了コードと文言を確かめる (bump 済み / bump 忘れ /
+      # 1.1.9 < 1.1.10 の version 比較 / lookup 失敗は警告だけ / ターゲット間の不一致)
+      - name: Self-test (known answers)
+        run: bash scripts/testdata/published-version-check/selftest.sh
+
+      - name: Check published version
+        run: bash scripts/published-version-check.sh
