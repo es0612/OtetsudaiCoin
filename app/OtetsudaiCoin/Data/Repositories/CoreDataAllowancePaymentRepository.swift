@@ -46,18 +46,6 @@ class CoreDataAllowancePaymentRepository: AllowancePaymentRepository {
         return results.compactMap { $0.toDomain() }
     }
 
-    func findByChildIdAndMonth(_ childId: UUID, month: Int, year: Int) async throws -> AllowancePayment? {
-        let request: NSFetchRequest<CDAllowancePayment> = CDAllowancePayment.fetchRequest()
-        request.predicate = NSPredicate(
-            format: "childId == %@ AND month == %d AND year == %d",
-            childId as CVarArg, month, year
-        )
-        request.fetchLimit = 1
-
-        let results = try context.fetch(request)
-        return results.first?.toDomain()
-    }
-
     func findByDateRange(from startDate: Date, to endDate: Date) async throws -> [AllowancePayment] {
         let request: NSFetchRequest<CDAllowancePayment> = CDAllowancePayment.fetchRequest()
         request.predicate = NSPredicate(

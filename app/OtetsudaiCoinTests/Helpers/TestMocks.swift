@@ -241,13 +241,6 @@ class MockAllowancePaymentRepository: AllowancePaymentRepository {
         return payments.first { $0.id == id }
     }
     
-    func findByChildIdAndMonth(_ childId: UUID, month: Int, year: Int) async throws -> AllowancePayment? {
-        if shouldThrowError {
-            throw errorToThrow
-        }
-        return payments.first { $0.childId == childId && $0.month == month && $0.year == year }
-    }
-    
     func findByChildId(_ childId: UUID) async throws -> [AllowancePayment] {
         if shouldThrowError {
             throw errorToThrow
