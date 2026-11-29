@@ -210,10 +210,10 @@ Thank you for using Otetsudai Coin!
 
 次の 2 つは **bump PR の merge → タグの push** の順で行う (v1.1.5 手順書 § 4 / PR #273)。
 
-- [ ] **承認されたら**、次の version への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235)
-- [ ] bump PR の merge 後すぐ `git tag -a v1.1.7 -m "v1.1.7" 9ccacb4 && git push origin v1.1.7` (承認前にタグを打たない)
-- [ ] 公開後に `scripts/release-status.sh` で 1.1.7 を実測する
-- [ ] GitHub Release を作成 (§ 2.1 / § 2.3)
+- [x] **承認されたら**、次の version への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235) ※ 2026-11-29、PR #335 (1.1.8 / build 154) を 02:46Z に merge (`a4d199a`)。CI の `Verify version bump` は `HEAD : MARKETING_VERSION=1.1.8 CURRENT_PROJECT_VERSION=154` / `BASE : MARKETING_VERSION=1.1.6 CURRENT_PROJECT_VERSION=136` / `Version bump check passed`。公開から 5 日遅れ。その間に main へ merge した PR は 0 件。build 154 は「TestFlight の最新は 153 (11-23 に確認)、その後は docs だけの #330 で、Xcode Cloud は `app/` の変更でしか開始しない (#238)」からの推定で、ASC の画面では確かめていない
+- [x] bump PR の merge 後すぐ `git tag -a v1.1.7 -m "v1.1.7" 9ccacb4 && git push origin v1.1.7` (承認前にタグを打たない) ※ 2026-11-29、push 済み。`git rev-parse v1.1.7^{commit}` = `9ccacb4`
+- [x] 公開後に `scripts/release-status.sh` で 1.1.7 を実測する ※ 2026-11-29、公開中 1.1.7 (JP / US とも 2026-11-24)。タグ v1.1.7 と一致、GitHub Release あり、判定 ok
+- [x] GitHub Release を作成 (§ 2.1 / § 2.3) ※ 2026-11-29、https://github.com/es0612/OtetsudaiCoin/releases/tag/v1.1.7 。本文は § 2.1 / § 2.3 のコードブロックの中身と「App Store build 153 (source: 9ccacb4)」
 - [ ] `release-retrospective` skill で振り返り
 
 ## 5. 振り返り (Retrospective)
