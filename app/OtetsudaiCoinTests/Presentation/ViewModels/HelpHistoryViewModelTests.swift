@@ -193,21 +193,70 @@ final class HelpHistoryViewModelTests: XCTestCase {
         let now = Date()
         
         // 今週のテスト
-        let thisWeekRange = HistoryPeriod.thisWeek.dateRange
-        XCTAssertTrue(thisWeekRange.start <= now)
-        XCTAssertTrue(thisWeekRange.end >= now)
+        let thisWeekRange = HistoryPeriod.thisWeek.dateRange(now: now)
+        XCTAssertTrue(thisWeekRange.lowerBound <= now)
+        XCTAssertTrue(thisWeekRange.upperBound > now)
         
         // 今月のテスト
-        let thisMonthRange = HistoryPeriod.thisMonth.dateRange
+        let thisMonthRange = HistoryPeriod.thisMonth.dateRange(now: now)
         let startOfMonth = calendar.dateInterval(of: .month, for: now)?.start ?? now
-        XCTAssertTrue(Calendar.current.isDate(thisMonthRange.start, inSameDayAs: startOfMonth))
+        XCTAssertTrue(Calendar.current.isDate(thisMonthRange.lowerBound, inSameDayAs: startOfMonth))
         
         // 過去3か月のテスト
-        let last3MonthsRange = HistoryPeriod.last3Months.dateRange
-        XCTAssertTrue(last3MonthsRange.start < thisMonthRange.start)
+        let last3MonthsRange = HistoryPeriod.last3Months.dateRange(now: now)
+        XCTAssertTrue(last3MonthsRange.lowerBound < thisMonthRange.lowerBound)
         
         // 全期間のテスト
-        let allRange = HistoryPeriod.all.dateRange
-        XCTAssertTrue(allRange.start < last3MonthsRange.start)
+        let allRange = HistoryPeriod.all.dateRange(now: now)
+        XCTAssertTrue(allRange.lowerBound < last3MonthsRange.lowerBound)
+    }
+
+    // MARK: - 今日の記録が午前中にも期間に入る (#333)
+
+    /// 記録画面からの記録は、その日の 12:00 で保存される (`RecordViewModel.normalizeToNoon`)。
+    /// 期間の終わりが「今の時刻」だと、午前中は今日の記録が履歴に出ない。
+    /// 実行日に依存しないよう、日付は 2026-06-15 に固定する。
+    private func fixedDate(day: Int, hour: Int, minute: Int = 0) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour, minute: minute))!
+    }
+
+    func testContains_todayNoonRecordIsIncludedInTheMorning() {
+        let morning = fixedDate(day: 15, hour: 8)
+        let todayNoon = fixedDate(day: 15, hour: 12)
+
+        for period in HistoryPeriod.allCases {
+            XCTAssertTrue(
+                period.dateRange(now: morning).contains(todayNoon),
+                "\(period.rawValue): 8:00 の時点で、今日の 12:00 に保存した記録が期間に入る"
+            )
+        }
+    }
+
+    func testContains_tomorrowIsExcluded() {
+        let morning = fixedDate(day: 15, hour: 8)
+        let startOfTomorrow = fixedDate(day: 16, hour: 0)
+        let tomorrowNoon = fixedDate(day: 16, hour: 12)
+
+        for period in HistoryPeriod.allCases {
+            XCTAssertFalse(
+                period.dateRange(now: morning).contains(startOfTomorrow),
+                "\(period.rawValue): 明日の 0:00 は期間に入らない"
+            )
+            XCTAssertFalse(
+                period.dateRange(now: morning).contains(tomorrowNoon),
+                "\(period.rawValue): 明日の記録は期間に入らない"
+            )
+        }
+    }
+
+    func testContains_startOfPeriodIsIncluded() {
+        let now = fixedDate(day: 15, hour: 8)
+        let startOfMonth = fixedDate(day: 1, hour: 0)
+
+        XCTAssertTrue(HistoryPeriod.thisMonth.dateRange(now: now).contains(startOfMonth), "今月の 1 日 0:00 は今月に入る")
+        XCTAssertFalse(
+            HistoryPeriod.thisMonth.dateRange(now: now).contains(startOfMonth.addingTimeInterval(-1)),
+            "前月の最後の 1 秒は今月に入らない"
+        )
     }
 }

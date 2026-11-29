@@ -49,10 +49,10 @@ class HelpHistoryViewModel: BaseViewModel {
 
         loadHistoryTask = Task {
             do {
-                let dateRange = selectedPeriod.dateRange
+                let dateRange = selectedPeriod.dateRange()
                 let records = try await helpRecordRepository.findByChildId(child.id)
                     .filter { record in
-                        record.recordedAt >= dateRange.start && record.recordedAt <= dateRange.end
+                        dateRange.contains(record.recordedAt)
                     }
                     .sorted { $0.recordedAt > $1.recordedAt }
                 
@@ -168,27 +168,30 @@ enum HistoryPeriod: String, CaseIterable {
         }
     }
     
-    var dateRange: (start: Date, end: Date) {
+    /// 期間を「始まり以上・明日の 0:00 未満」の半開区間で返す (#333)。
+    /// 記録画面からの記録はその日の 12:00 で保存される (`RecordViewModel.normalizeToNoon`) ので、
+    /// 終わりを「今の時刻」にすると、午前中は今日の記録が履歴に出ない。
+    func dateRange(now: Date = Date()) -> Range<Date> {
         let calendar = Calendar.current
-        let now = Date()
+        let startOfTomorrow = calendar.dateInterval(of: .day, for: now)?.end ?? now
         
         switch self {
         case .thisWeek:
             let startOfWeek = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
-            return (start: startOfWeek, end: now)
+            return startOfWeek..<startOfTomorrow
             
         case .thisMonth:
             let startOfMonth = calendar.dateInterval(of: .month, for: now)?.start ?? now
-            return (start: startOfMonth, end: now)
+            return startOfMonth..<startOfTomorrow
             
         case .last3Months:
             let threeMonthsAgo = calendar.date(byAdding: .month, value: -3, to: now) ?? now
             let startOfThreeMonthsAgo = calendar.dateInterval(of: .month, for: threeMonthsAgo)?.start ?? threeMonthsAgo
-            return (start: startOfThreeMonthsAgo, end: now)
+            return startOfThreeMonthsAgo..<startOfTomorrow
             
         case .all:
             let distantPast = calendar.date(byAdding: .year, value: -10, to: now) ?? now
-            return (start: distantPast, end: now)
+            return distantPast..<startOfTomorrow
         }
     }
 }
