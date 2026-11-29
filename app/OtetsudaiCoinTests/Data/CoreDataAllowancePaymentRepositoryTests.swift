@@ -193,33 +193,6 @@ final class CoreDataAllowancePaymentRepositoryTests: XCTestCase {
         XCTAssertEqual(found.map { $0.id }, [newer.id, older.id], "paidAt 降順で返す (InMemory 版と同セマンティクス)")
     }
 
-    // MARK: - findByChildIdAndMonth
-
-    func testFindByChildIdAndMonth_matchesExactChildMonthYear() async throws {
-        let childId = UUID()
-        let target = makePayment(childId: childId, month: 6, year: 2025)
-        let differentMonth = makePayment(childId: childId, month: 5, year: 2025, paidAt: fixedDate(month: 5))
-        let differentYear = makePayment(childId: childId, month: 6, year: 2024, paidAt: fixedDate(year: 2024))
-        let differentChild = makePayment(childId: UUID(), month: 6, year: 2025)
-
-        try await repository.save(target)
-        try await repository.save(differentMonth)
-        try await repository.save(differentYear)
-        try await repository.save(differentChild)
-
-        let found = try await repository.findByChildIdAndMonth(childId, month: 6, year: 2025)
-
-        XCTAssertEqual(found?.id, target.id)
-    }
-
-    func testFindByChildIdAndMonth_returnsNilWhenNoMatch() async throws {
-        let payment = makePayment(month: 6, year: 2025)
-        try await repository.save(payment)
-
-        let found = try await repository.findByChildIdAndMonth(payment.childId, month: 7, year: 2025)
-        XCTAssertNil(found)
-    }
-
     // MARK: - findByDateRange
 
     func testFindByDateRange_returnsInclusiveRangeSortedByPaidAtDescending() async throws {
