@@ -183,9 +183,15 @@ class TaskManagementViewModel: BaseViewModel {
         // in-flight な loadTasks の stale 結果が並べ替え結果を上書きしないようキャンセル
         loadTasksTask?.cancel()
 
+        // 終わりは「明日の 0:00 未満」(#339)。記録はその日の 12:00 で保存されるので、
+        // 終わりを now にすると午前中は今日の記録が数に入らない (#333 と同じ原因)。
+        // リポジトリは閉区間 (<=) で絞るため、明日の 0:00 ちょうどの記録はここで外す。
+        let startOfTomorrow = Calendar.current.dateInterval(of: .day, for: now)?.end ?? now
+
         let records: [HelpRecord]
         do {
-            records = try await helpRecordRepository.findByDateRange(from: windowStart, to: now)
+            records = try await helpRecordRepository.findByDateRange(from: windowStart, to: startOfTomorrow)
+                .filter { $0.recordedAt < startOfTomorrow }
         } catch {
             setUserFriendlyError(error)
             return
