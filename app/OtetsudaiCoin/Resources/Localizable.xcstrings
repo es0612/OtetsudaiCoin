@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "%1$@ の支払いがまだです" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ are not paid yet"
+          }
+        }
+      }
+    },
+    "%1$@%2$lld月分" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ month %2$lld"
+          }
+        }
+      }
+    },
+    "%1$@の%2$lld月分の支払いがまだです" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@'s allowance for month %2$lld is not paid yet"
+          }
+        }
+      }
+    },
     "アプリをいったん完全に終了してから、もう一度開いてください。問題が解決しない場合は、お手数ですがサポートまでご連絡ください。" : {
       "localizations" : {
         "en" : {
