@@ -474,6 +474,31 @@ final class MonthlySummaryViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testPayPostsAllowancePaymentUpdated() async {
+        seedTwoDishesThisMonth()
+        await viewModel.loadMonth()
+        let posted = expectation(forNotification: .allowancePaymentUpdated, object: nil)
+
+        await viewModel.payCurrentMonth()
+
+        await fulfillment(of: [posted], timeout: 1.0)
+    }
+
+    @MainActor
+    func testFailedPayDoesNotPostAllowancePaymentUpdated() async {
+        seedTwoDishesThisMonth()
+        await viewModel.loadMonth()
+        mockAllowancePaymentRepository.shouldThrowError = true
+        let posted = expectation(forNotification: .allowancePaymentUpdated, object: nil)
+        posted.isInverted = true
+
+        await viewModel.payCurrentMonth()
+
+        // 通知は payCurrentMonth の中で同期的に出るので、戻った時点で出ていなければ出ない
+        await fulfillment(of: [posted], timeout: 0.1)
+    }
+
+    @MainActor
     func testPayWithBonusFailureDoesNotCelebrate() async {
         seedTwoDishesThisMonth()
         await viewModel.loadMonth()

@@ -121,6 +121,8 @@ class MonthlySummaryViewModel {
                 bonusStampKey: bonus?.stamp.rawValue
             )
             try await allowancePaymentRepository.save(payment)
+            // 支払いリマインドが予約を作り直す (#332)。保存できたときだけ出す
+            NotificationManager.shared.notifyAllowancePaymentUpdated()
             await loadMonth()   // paidAmount/paymentStatus を再評価（loadMonth が isLoading を管理）
             if let bonus {
                 celebratingBonus = bonus

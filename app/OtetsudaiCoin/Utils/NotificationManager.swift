@@ -6,6 +6,7 @@ extension Notification.Name {
     static let helpRecordUpdated = Notification.Name("helpRecordUpdated")
     static let childrenUpdated = Notification.Name("childrenUpdated")
     static let tasksUpdated = Notification.Name("tasksUpdated")
+    static let allowancePaymentUpdated = Notification.Name("allowancePaymentUpdated")
     static let navigateToRecord = Notification.Name("navigateToRecord")
     static let navigateToHome = Notification.Name("navigateToHome")
 }
@@ -32,6 +33,11 @@ class NotificationManager {
         NotificationCenter.default.post(name: .tasksUpdated, object: nil)
     }
     
+    /// お小遣いの支払いが記録されたことを通知 (#332: 支払いリマインドの予約し直し)
+    func notifyAllowancePaymentUpdated() {
+        NotificationCenter.default.post(name: .allowancePaymentUpdated, object: nil)
+    }
+
     /// お手伝い記録更新の監視を設定
     /// - Parameters:
     ///   - action: 通知受信時に実行するアクション

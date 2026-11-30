@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import UserNotifications
 
@@ -35,6 +36,9 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
     private let allowancePaymentRepository: AllowancePaymentRepository
     private let helpTaskRepository: HelpTaskRepository
     private let now: () -> Date
+    private var dataChangeObservers: Set<AnyCancellable> = []
+    /// 変更の通知で起こした最後の予約し直し。テストはこれを待つ
+    private(set) var pendingReschedule: Task<Void, Never>?
 
     // 設定は UserDefaults を毎回読み書きする。起動時 (ContentView) と設定画面 (SettingsView) で
     // インスタンスが 2 つあり、値を持つと設定画面で変えた値が起動時のインスタンスに届かない (#332)
@@ -86,6 +90,7 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
     }
 
     func reschedule() async throws {
+        guard !Task.isCancelled else { return }
         cancelAll()
         guard isEnabled else { return }
         guard await notificationCenter.currentAuthorizationStatus() == .authorized else { return }
@@ -112,6 +117,7 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
             content: content,
             trigger: trigger
         )
+        guard !Task.isCancelled else { return }
         try await notificationCenter.addNotificationRequest(request)
     }
 
@@ -199,6 +205,34 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
             result.append(contentsOf: periods.map { (child, $0) })
         }
         return result
+    }
+
+    /// 支払い・記録・子どもの変更で予約し直す (#332)
+    /// ContentView の onAppear から何度呼ばれても、購読は 1 つだけにする
+    func startObservingDataChanges(center: NotificationCenter = .default) {
+        guard dataChangeObservers.isEmpty else { return }
+        let names: [Notification.Name] = [.allowancePaymentUpdated, .helpRecordUpdated, .childrenUpdated]
+        for name in names {
+            center.publisher(for: name)
+                .sink { [weak self] _ in self?.scheduleRescheduleAfterDataChange() }
+                .store(in: &dataChangeObservers)
+        }
+    }
+
+    /// 続けて変更が来たら前の予約し直しを捨て、終わるのを待ってから次を走らせる。
+    /// 古い計算の add が新しい予約を上書きしないようにするため
+    private func scheduleRescheduleAfterDataChange() {
+        let previous = pendingReschedule
+        previous?.cancel()
+        pendingReschedule = Task { [weak self] in
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            do {
+                try await self?.reschedule()
+            } catch {
+                DebugLogger.error("支払いリマインド reschedule エラー: \(error)")
+            }
+        }
     }
 
     func cancelAll() {

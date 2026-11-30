@@ -378,4 +378,72 @@ final class PaymentReminderNotificationServiceTests: XCTestCase {
         XCTAssertEqual(mockNotificationCenter.addCallCount, 1, "設定画面でオンにした値を、起動時のインスタンスも使う")
         XCTAssertEqual(addedTrigger?.hour, 7)
     }
+
+    // MARK: - #332: 支払い・記録・子どもの変更で予約し直す
+
+    func testPaymentNotificationReschedulesAndDropsPaidMonth() async throws {
+        let child = seedSakura(recordsAt: [fixedDate(2026, 10, 15, 12)])
+        let service = makeService(now: fixedDate(2026, 11, 28, 10))
+        service.isEnabled = true
+        let center = NotificationCenter()
+        service.startObservingDataChanges(center: center)
+        try await service.reschedule()
+        XCTAssertEqual(mockNotificationCenter.addCallCount, 1, "前提: 10 月分の通知が予約されている")
+
+        mockAllowancePaymentRepository.payments = [
+            AllowancePayment(id: UUID(), childId: child.id, amount: 100, month: 10, year: 2026,
+                             paidAt: fixedDate(2026, 11, 28, 10))
+        ]
+        center.post(name: .allowancePaymentUpdated, object: nil)
+        await service.pendingReschedule?.value
+
+        XCTAssertEqual(mockNotificationCenter.removeCallCount, 2, "支払いの後に予約を消し直す")
+        XCTAssertEqual(mockNotificationCenter.addCallCount, 1, "払い済みの月の通知は作り直さない")
+    }
+
+    func testHelpRecordNotificationReschedules() async throws {
+        let child = seedSakura(recordsAt: [])
+        let service = makeService(now: fixedDate(2026, 11, 28, 10))
+        service.isEnabled = true
+        let center = NotificationCenter()
+        service.startObservingDataChanges(center: center)
+
+        let taskId = try XCTUnwrap(mockHelpTaskRepository.tasks.first?.id)
+        mockHelpRecordRepository.records = [
+            HelpRecord(id: UUID(), childId: child.id, helpTaskId: taskId, recordedAt: fixedDate(2026, 10, 15, 12))
+        ]
+        center.post(name: .helpRecordUpdated, object: nil)
+        await service.pendingReschedule?.value
+
+        XCTAssertEqual(mockNotificationCenter.addCallCount, 1)
+        XCTAssertTrue(addedBody.contains("¥100"), addedBody)
+    }
+
+    func testSecondChangeCancelsFirstReschedule() async throws {
+        seedSakura(recordsAt: [fixedDate(2026, 10, 15, 12)])
+        let service = makeService(now: fixedDate(2026, 11, 28, 10))
+        service.isEnabled = true
+        let center = NotificationCenter()
+        service.startObservingDataChanges(center: center)
+
+        center.post(name: .helpRecordUpdated, object: nil)
+        center.post(name: .childrenUpdated, object: nil)
+        await service.pendingReschedule?.value
+
+        XCTAssertEqual(mockNotificationCenter.addCallCount, 1, "古い計算の予約を重ねて足さない")
+    }
+
+    func testStartObservingTwiceDoesNotDoubleReschedule() async throws {
+        seedSakura(recordsAt: [fixedDate(2026, 10, 15, 12)])
+        let service = makeService(now: fixedDate(2026, 11, 28, 10))
+        service.isEnabled = true
+        let center = NotificationCenter()
+        service.startObservingDataChanges(center: center)
+        service.startObservingDataChanges(center: center)
+
+        center.post(name: .helpRecordUpdated, object: nil)
+        await service.pendingReschedule?.value
+
+        XCTAssertEqual(mockNotificationCenter.removeCallCount, 1, "onAppear で 2 回呼ばれても購読は 1 つ")
+    }
 }
