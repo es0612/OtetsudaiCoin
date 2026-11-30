@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import UserNotifications
 
@@ -34,17 +35,30 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
     private let helpRecordRepository: HelpRecordRepository
     private let allowancePaymentRepository: AllowancePaymentRepository
     private let helpTaskRepository: HelpTaskRepository
+    private let now: () -> Date
+    private var dataChangeObservers: Set<AnyCancellable> = []
+    /// 変更の通知で起こした最後の予約し直し。テストはこれを待つ
+    private(set) var pendingReschedule: Task<Void, Never>?
 
+    // 設定は UserDefaults を毎回読み書きする。起動時 (ContentView) と設定画面 (SettingsView) で
+    // インスタンスが 2 つあり、値を持つと設定画面で変えた値が起動時のインスタンスに届かない (#332)
     var isEnabled: Bool {
-        didSet { userDefaults.set(isEnabled, forKey: UserDefaultsKey.enabled) }
+        get { userDefaults.bool(forKey: UserDefaultsKey.enabled) }
+        set { userDefaults.set(newValue, forKey: UserDefaultsKey.enabled) }
     }
 
     var reminderHour: Int {
-        didSet { userDefaults.set(reminderHour, forKey: UserDefaultsKey.hour) }
+        get { storedInt(forKey: UserDefaultsKey.hour) ?? Self.defaultHour }
+        set { userDefaults.set(newValue, forKey: UserDefaultsKey.hour) }
     }
 
     var reminderMinute: Int {
-        didSet { userDefaults.set(reminderMinute, forKey: UserDefaultsKey.minute) }
+        get { storedInt(forKey: UserDefaultsKey.minute) ?? Self.defaultMinute }
+        set { userDefaults.set(newValue, forKey: UserDefaultsKey.minute) }
+    }
+
+    private func storedInt(forKey key: String) -> Int? {
+        userDefaults.object(forKey: key) == nil ? nil : userDefaults.integer(forKey: key)
     }
 
     init(
@@ -54,7 +68,8 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
         childRepository: ChildRepository,
         helpRecordRepository: HelpRecordRepository,
         allowancePaymentRepository: AllowancePaymentRepository,
-        helpTaskRepository: HelpTaskRepository
+        helpTaskRepository: HelpTaskRepository,
+        now: @escaping () -> Date = { Date() }
     ) {
         self.notificationCenter = notificationCenter
         self.userDefaults = userDefaults
@@ -63,16 +78,7 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
         self.helpRecordRepository = helpRecordRepository
         self.allowancePaymentRepository = allowancePaymentRepository
         self.helpTaskRepository = helpTaskRepository
-
-        let hasStoredHour = userDefaults.object(forKey: UserDefaultsKey.hour) != nil
-        let hasStoredMinute = userDefaults.object(forKey: UserDefaultsKey.minute) != nil
-        self.isEnabled = userDefaults.bool(forKey: UserDefaultsKey.enabled)
-        self.reminderHour = hasStoredHour
-            ? userDefaults.integer(forKey: UserDefaultsKey.hour)
-            : Self.defaultHour
-        self.reminderMinute = hasStoredMinute
-            ? userDefaults.integer(forKey: UserDefaultsKey.minute)
-            : Self.defaultMinute
+        self.now = now
     }
 
     func requestAuthorization() async -> Bool {
@@ -84,15 +90,30 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
     }
 
     func reschedule() async throws {
-        cancelAll()
-        guard isEnabled else { return }
-        guard await notificationCenter.currentAuthorizationStatus() == .authorized else { return }
+        guard !Task.isCancelled else { return }
+        guard isEnabled else {
+            cancelAll()
+            return
+        }
+        guard await notificationCenter.currentAuthorizationStatus() == .authorized else {
+            cancelAll()
+            return
+        }
 
-        let unpaidPeriods = try await collectUnpaidPeriods()
+        // 通知を出す日を基準に、その時点で過去になる月 (今の月を含む) を数える (#332)
+        let current = now()
+        let fireDate = nextReminderDate(after: current)
+        // 計算できてから今の予約を消す。記録・支払いの変更のたびに走るので、
+        // 取得が 1 回失敗しただけで予約が消えたままにならないようにする (#332)
+        let unpaidPeriods = try await collectUnpaidPeriods(referenceDate: fireDate)
+        guard !Task.isCancelled else { return }
+        cancelAll()
         guard !unpaidPeriods.isEmpty else { return }
 
-        let body = buildBody(for: unpaidPeriods)
-        let triggerComponents = nextMonthFirstComponents(hour: reminderHour, minute: reminderMinute)
+        let body = buildBody(for: unpaidPeriods, now: current)
+        let triggerComponents = Calendar.current.dateComponents(
+            [.year, .month, .day, .hour, .minute], from: fireDate
+        )
         let trigger = UNCalendarNotificationTrigger(dateMatching: triggerComponents, repeats: false)
 
         let content = UNMutableNotificationContent()
@@ -105,14 +126,26 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
             content: content,
             trigger: trigger
         )
+        guard !Task.isCancelled else { return }
         try await notificationCenter.addNotificationRequest(request)
     }
 
-    private func buildBody(for unpaid: [(child: Child, period: UnpaidPeriod)]) -> String {
-        let total = unpaid.reduce(0) { $0 + $1.period.expectedAmount }
+    /// 予約した時点でまだ続いている月 (`now` と同じ年月) は、記録が増えうるので額を出さない (#332)
+    private func buildBody(for unpaid: [(child: Child, period: UnpaidPeriod)], now: Date) -> String {
+        let nowComponents = Calendar.current.dateComponents([.year, .month], from: now)
+        func isOngoing(_ period: UnpaidPeriod) -> Bool {
+            period.year == nowComponents.year && period.month == nowComponents.month
+        }
 
         if unpaid.count == 1 {
             let item = unpaid[0]
+            if isOngoing(item.period) {
+                return String(
+                    format: String(localized: "%1$@の%2$lld月分の支払いがまだです"),
+                    item.child.name,
+                    item.period.month
+                )
+            }
             return String(
                 format: String(localized: "%1$@の%2$lld月分 ¥%3$lld が未払いです"),
                 item.child.name,
@@ -121,15 +154,27 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
             )
         }
 
-        let parts = unpaid.map {
-            String(
+        let parts = unpaid.map { item -> String in
+            if isOngoing(item.period) {
+                return String(
+                    format: String(localized: "%1$@%2$lld月分"),
+                    item.child.name,
+                    item.period.month
+                )
+            }
+            return String(
                 format: String(localized: "%1$@%2$lld月分(¥%3$lld)"),
-                $0.child.name,
-                $0.period.month,
-                $0.period.expectedAmount
+                item.child.name,
+                item.period.month,
+                item.period.expectedAmount
             )
         }
         let joined = parts.joined(separator: String(localized: "、"))
+        if unpaid.contains(where: { isOngoing($0.period) }) {
+            // 続いている月の額は合計に足さないので、合計そのものを出さない
+            return String(format: String(localized: "%1$@ の支払いがまだです"), joined)
+        }
+        let total = unpaid.reduce(0) { $0 + $1.period.expectedAmount }
         return String(
             format: String(localized: "%1$@ が未払いです（合計 ¥%2$lld）"),
             joined,
@@ -137,18 +182,21 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
         )
     }
 
-    private func nextMonthFirstComponents(hour: Int, minute: Int) -> DateComponents {
+    /// `now` より後で最初に来る「1 日 reminderHour:reminderMinute」。
+    /// 1 日の通知時刻より前なら今日、それ以降なら来月 1 日 (#332)
+    func nextReminderDate(after now: Date) -> Date {
         let cal = Calendar.current
-        let now = Date()
         let thisMonthFirst = cal.date(from: cal.dateComponents([.year, .month], from: now))!
-        let nextMonthFirst = cal.date(byAdding: .month, value: 1, to: thisMonthFirst)!
-        var comps = cal.dateComponents([.year, .month, .day], from: nextMonthFirst)
-        comps.hour = hour
-        comps.minute = minute
-        return comps
+        let thisMonthReminder = cal.date(
+            bySettingHour: reminderHour, minute: reminderMinute, second: 0, of: thisMonthFirst
+        )!
+        if thisMonthReminder > now {
+            return thisMonthReminder
+        }
+        return cal.date(byAdding: .month, value: 1, to: thisMonthReminder)!
     }
 
-    private func collectUnpaidPeriods() async throws -> [(child: Child, period: UnpaidPeriod)] {
+    private func collectUnpaidPeriods(referenceDate: Date) async throws -> [(child: Child, period: UnpaidPeriod)] {
         let children = try await childRepository.findAll()
         let allTasks = try await helpTaskRepository.findAll()
         let allPayments = try await allowancePaymentRepository.findAll()
@@ -160,11 +208,40 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
                 childId: child.id,
                 helpRecords: records,
                 payments: allPayments,
-                tasks: allTasks
+                tasks: allTasks,
+                referenceDate: referenceDate
             )
             result.append(contentsOf: periods.map { (child, $0) })
         }
         return result
+    }
+
+    /// 支払い・記録・子どもの変更で予約し直す (#332)
+    /// ContentView の onAppear から何度呼ばれても、購読は 1 つだけにする
+    func startObservingDataChanges(center: NotificationCenter = .default) {
+        guard dataChangeObservers.isEmpty else { return }
+        let names: [Notification.Name] = [.allowancePaymentUpdated, .helpRecordUpdated, .childrenUpdated]
+        for name in names {
+            center.publisher(for: name)
+                .sink { [weak self] _ in self?.scheduleRescheduleAfterDataChange() }
+                .store(in: &dataChangeObservers)
+        }
+    }
+
+    /// 続けて変更が来たら前の予約し直しを捨て、終わるのを待ってから次を走らせる。
+    /// 古い計算の add が新しい予約を上書きしないようにするため
+    private func scheduleRescheduleAfterDataChange() {
+        let previous = pendingReschedule
+        previous?.cancel()
+        pendingReschedule = Task { [weak self] in
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            do {
+                try await self?.reschedule()
+            } catch {
+                DebugLogger.error("支払いリマインド reschedule エラー: \(error)")
+            }
+        }
     }
 
     func cancelAll() {

@@ -217,6 +217,9 @@ struct ContentView: View {
             } catch {
                 DebugLogger.error("初期データセットアップエラー: \(error)")
             }
+            // 支払い・記録・子どもの変更で支払いリマインドを予約し直す (#332)。
+            // 検証撮影用の記録の投入 (上の UnpaidRecordsSeeder) の通知を拾わないよう、その後で始める
+            paymentReminderService.startObservingDataChanges()
         }
     }
 }
