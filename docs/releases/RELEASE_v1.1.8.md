@@ -12,7 +12,7 @@
 - Build Number: pbxproj は **154** (Xcode Cloud の採番の下限)。提出するのは **build {未定}** (Xcode Cloud。下の「利用者に見える最後の変更」以降の commit から。TestFlight の一覧は未確認)
 - ASC Age Rating で「広告」=「はい」(#86、AdMob 統合済みのため必須)
 - 今回のテーマ: **午前中に付けた今日のお手伝いが、すぐ履歴と並べ替えに反映される** (#333・#339)。v1.1.7 の振り返りで決めた「利用者に見えるテーマが 1 つ merge されたら、その版を出す」(`.kiro/steering/issue-triage-rules.md`) の最初の版。Core Data のモデルは変わらない
-- #332 (支払いリマインドの月ずれ) は 1.1.8 を待たせない。提出の時点で merge 済みなら、下の表・§ 2 に足して同じ版に入れる (2026-12-01 の triage で決定)
+- #332 (支払いリマインドの月ずれ) も入れる。「1.1.8 を待たせない。提出の時点で merge 済みなら同じ版に入れる」(2026-12-01 の triage で決定) のとおり、提出前の 2026-12-01 に #343 で merge した。実際の通知は月初にしか確かめられないので #332 は validating (1.1.8 の配信後の最初の 1 日に確かめる)
 
 > 着手前に公開中の version を実測する (CLAUDE.md「公開中の version を実測」ルール):
 >
@@ -28,10 +28,11 @@
 | --- | --- | --- |
 | #337 | #333 | 午前中に付けた今日のお手伝いが、昼の 12 時まで履歴に出なかったのを直す (4 つの期間とも) |
 | #341 | #339 | タスク管理の「よく使う順に並べ替え」で、午前中に付けた今日の記録も回数に入れる |
+| #343 | #332 | 月初の支払いリマインドに、終わったばかりの月の未払いを入れる (額は出さない)。1 日の通知時刻より前に開いたときは当日に予約し、支払い・記録・子どもの変更のたびに予約し直す (払った月の通知が残らない) |
 
 内部の変更 (利用者には見えない): #336 (#323 使われていない支払い処理の削除)、#338 (#306 公開中の version の定期チェック)、#335 (bump)。
 
-利用者に見える最後の変更は #341 (merge commit `a23a735`)。提出するビルドは、この commit 以降のものにする (#332 を入れるなら、その merge commit 以降)。
+利用者に見える最後の変更は #343 (merge commit `636641d`)。提出するビルドは、この commit 以降のものにする。
 
 ## 1. App Store Connect での作業 (`asc-submission-prep`)
 
@@ -89,6 +90,7 @@
 【改善】
 ・午前中に記録したその日のお手伝いが、お昼まで履歴に出なかったのを直しました
 ・お手伝いの管理の「よく使う順に並べ替え」で、午前中に記録したその日のお手伝いも回数に入るようにしました
+・毎月 1 日の支払いリマインドで、終わったばかりの月の支払いもお知らせするようにしました。支払った後は、その月のお知らせが届かないようにしました
 
 引き続きおてつだいコインを楽しんでお使いください！
 ```
@@ -99,6 +101,7 @@
 v1.1.8 の主な変更点 (公開中の v1.1.7 からの差分):
 - Chores recorded in the morning now appear in the history right away (previously they appeared only after noon).
 - "Sort by most used" in chore management now counts chores recorded this morning.
+- The payment reminder on the 1st of each month now includes the month that just ended, and is rescheduled whenever allowance is paid or chores are recorded.
 
 This app does not require sign-in. No children are pre-registered (default chores are); please add a child from the Home screen or the Settings tab to try recording chores.
 If you would like to verify the English localization, please run the app with the system language set to English.
@@ -114,6 +117,7 @@ Version 1.1.8 shows chores recorded in the morning right away.
 Improvements
 - Chores recorded in the morning now appear in the history right away, instead of only after noon.
 - "Sort by most used" in chore management now counts chores recorded earlier today.
+- The payment reminder on the 1st of each month now also covers the month that just ended, and no longer reminds you about a month you have already paid.
 
 Thank you for using Otetsudai Coin!
 ```
