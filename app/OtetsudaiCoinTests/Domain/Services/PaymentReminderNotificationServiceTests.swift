@@ -446,4 +446,101 @@ final class PaymentReminderNotificationServiceTests: XCTestCase {
 
         XCTAssertEqual(mockNotificationCenter.removeCallCount, 1, "onAppear で 2 回呼ばれても購読は 1 つ")
     }
+
+    // MARK: - #332 最終レビュー: 計算の途中の変更・取得の失敗
+
+    func testFetchFailureKeepsExistingSchedule() async throws {
+        seedSakura(recordsAt: [fixedDate(2026, 10, 15, 12)])
+        let service = makeService(now: fixedDate(2026, 11, 28, 10))
+        service.isEnabled = true
+        try await service.reschedule()
+        XCTAssertEqual(mockNotificationCenter.removeCallCount, 1, "前提: 1 回目の予約で消してから足した")
+
+        mockHelpRecordRepository.shouldThrowError = true
+        do {
+            try await service.reschedule()
+            XCTFail("記録の取得の失敗は呼び出し元に伝わる")
+        } catch {}
+
+        XCTAssertEqual(mockNotificationCenter.removeCallCount, 1, "計算できなかったときは今の予約を消さない")
+    }
+
+    func testChangeDuringComputationDropsTheOlderResult() async throws {
+        let child = seedSakura(recordsAt: [fixedDate(2026, 10, 15, 12)])
+        let gated = GatedChildRepository(children: [child])
+        let service = PaymentReminderNotificationService(
+            notificationCenter: mockNotificationCenter,
+            userDefaults: userDefaults,
+            unpaidDetector: unpaidDetector,
+            childRepository: gated,
+            helpRecordRepository: mockHelpRecordRepository,
+            allowancePaymentRepository: mockAllowancePaymentRepository,
+            helpTaskRepository: mockHelpTaskRepository,
+            now: { [unowned self] in self.fixedDate(2026, 11, 28, 10) }
+        )
+        service.isEnabled = true
+        let center = NotificationCenter()
+        service.startObservingDataChanges(center: center)
+
+        // 1 回目は子どもの取得で止まり、計算の途中にいる
+        center.post(name: .helpRecordUpdated, object: nil)
+        await waitUntil { gated.isWaiting }
+
+        // 計算の途中で記録が増え、2 回目の変更が来る
+        let taskId = try XCTUnwrap(mockHelpTaskRepository.tasks.first?.id)
+        mockHelpRecordRepository.records.append(
+            HelpRecord(id: UUID(), childId: child.id, helpTaskId: taskId, recordedAt: fixedDate(2026, 10, 20, 12))
+        )
+        center.post(name: .helpRecordUpdated, object: nil)
+        gated.open()
+        await service.pendingReschedule?.value
+
+        XCTAssertEqual(mockNotificationCenter.addCallCount, 1, "古い計算の結果は足さない")
+        XCTAssertTrue(addedBody.contains("¥200"), "新しい記録で計算した本文: \(addedBody)")
+    }
+}
+
+/// 最初の findAll を open() まで止める ChildRepository (#332)。計算の途中で次の変更が来る場面を作る
+private final class GatedChildRepository: ChildRepository {
+    private let children: [Child]
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var isOpen = false
+
+    init(children: [Child]) {
+        self.children = children
+    }
+
+    var isWaiting: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return continuation != nil
+    }
+
+    func open() {
+        lock.lock()
+        isOpen = true
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume()
+    }
+
+    func findAll() async throws -> [Child] {
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            if isOpen {
+                lock.unlock()
+                cont.resume()
+            } else {
+                continuation = cont
+                lock.unlock()
+            }
+        }
+        return children
+    }
+
+    func save(_ child: Child) async throws {}
+    func findById(_ id: UUID) async throws -> Child? { children.first { $0.id == id } }
+    func delete(_ id: UUID) async throws {}
+    func update(_ child: Child) async throws {}
 }

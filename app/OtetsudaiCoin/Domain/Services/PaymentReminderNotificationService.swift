@@ -91,14 +91,23 @@ class PaymentReminderNotificationService: PaymentReminderNotificationServiceProt
 
     func reschedule() async throws {
         guard !Task.isCancelled else { return }
-        cancelAll()
-        guard isEnabled else { return }
-        guard await notificationCenter.currentAuthorizationStatus() == .authorized else { return }
+        guard isEnabled else {
+            cancelAll()
+            return
+        }
+        guard await notificationCenter.currentAuthorizationStatus() == .authorized else {
+            cancelAll()
+            return
+        }
 
         // 通知を出す日を基準に、その時点で過去になる月 (今の月を含む) を数える (#332)
         let current = now()
         let fireDate = nextReminderDate(after: current)
+        // 計算できてから今の予約を消す。記録・支払いの変更のたびに走るので、
+        // 取得が 1 回失敗しただけで予約が消えたままにならないようにする (#332)
         let unpaidPeriods = try await collectUnpaidPeriods(referenceDate: fireDate)
+        guard !Task.isCancelled else { return }
+        cancelAll()
         guard !unpaidPeriods.isEmpty else { return }
 
         let body = buildBody(for: unpaidPeriods, now: current)
