@@ -7,11 +7,13 @@ class UnpaidAllowanceDetectorService {
         childId: UUID,
         helpRecords: [HelpRecord],
         payments: [AllowancePayment],
-        tasks: [HelpTask]
+        tasks: [HelpTask],
+        referenceDate: Date = Date()
     ) -> [UnpaidPeriod] {
+        // referenceDate の月はまだ締まっていないものとして飛ばす。既定は今日 (ホームの未払いバナー)。
+        // 支払いリマインドは通知を出す日を渡し、その時点で締まっている月を数える (#332)
         let calendar = Calendar.current
-        let currentDate = Date()
-        let currentComponents = calendar.dateComponents([.year, .month], from: currentDate)
+        let currentComponents = calendar.dateComponents([.year, .month], from: referenceDate)
         
         let recordsByMonth = groupRecordsByMonth(helpRecords)
         let paymentsByMonth = groupPaymentsByMonth(payments.filter { $0.childId == childId })

@@ -413,7 +413,8 @@ class MockUnpaidAllowanceDetectorService: UnpaidAllowanceDetectorService {
         childId: UUID,
         helpRecords: [HelpRecord],
         payments: [AllowancePayment],
-        tasks: [HelpTask]
+        tasks: [HelpTask],
+        referenceDate: Date
     ) -> [UnpaidPeriod] {
         return unpaidPeriods.filter { $0.childId == childId }
     }

@@ -256,4 +256,32 @@ final class UnpaidAllowanceDetectorServiceTests: XCTestCase {
         XCTAssertEqual(unpaidPeriod.year, lastMonthComponents.year!)
         XCTAssertEqual(unpaidPeriod.month, lastMonthComponents.month!)
     }
+
+    // #332: 支払いリマインドは「通知を出す日」を基準に、その月だけを飛ばす
+    func testReferenceDateSkipsOnlyItsOwnMonth() {
+        let childId = UUID()
+        let helpTaskId = UUID()
+        let november15 = calendar.date(from: DateComponents(year: 2026, month: 11, day: 15, hour: 12))!
+        let december15 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 12))!
+        let reference = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 9))!
+
+        let records = [
+            HelpRecord(id: UUID(), childId: childId, helpTaskId: helpTaskId, recordedAt: november15),
+            HelpRecord(id: UUID(), childId: childId, helpTaskId: helpTaskId, recordedAt: december15)
+        ]
+        let task = HelpTask(id: helpTaskId, name: "テストタスク", isActive: true, coinRate: 100)
+
+        let unpaidPeriods = detector.detectUnpaidPeriods(
+            childId: childId,
+            helpRecords: records,
+            payments: [],
+            tasks: [task],
+            referenceDate: reference
+        )
+
+        XCTAssertEqual(unpaidPeriods.count, 1)
+        XCTAssertEqual(unpaidPeriods.first?.year, 2026)
+        XCTAssertEqual(unpaidPeriods.first?.month, 11)
+        XCTAssertEqual(unpaidPeriods.first?.expectedAmount, 100)
+    }
 }
