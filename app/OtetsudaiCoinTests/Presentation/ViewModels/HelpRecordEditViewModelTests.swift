@@ -177,6 +177,17 @@ final class HelpRecordEditViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testLatestSelectableDateCoversTodaysNoonBeforeNoon() {
+        // Given: 今は 10:00。今日の記録は 12:00 で保存されている
+        let now = fixedDate(dayOffset: 0, hour: 10)
+        let (vm, record) = makeViewModel(now: now, recordedAt: fixedDate(dayOffset: 0, hour: 12))
+
+        // Then: ピッカーの上限は今日の終わり。今日 12:00 の記録が上限を超えない (超えると値が引き下げられて「変更あり」になる)
+        XCTAssertGreaterThanOrEqual(vm.latestSelectableDate, record.recordedAt)
+        XCTAssertLessThan(vm.latestSelectableDate, fixedDate(dayOffset: 1, hour: 0))
+    }
+
+    @MainActor
     func testSaveChangesWithoutTask() {
         // Given: タスクが選択されていない状態
         

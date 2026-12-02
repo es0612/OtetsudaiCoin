@@ -243,8 +243,14 @@ class HelpRecordEditViewModel: BaseViewModel {
         }
     }
     
-    /// 日付ピッカーで選べる最後の日 (今日)。未来の日は選べない (#346)
-    var latestSelectableDate: Date { now() }
+    /// 日付ピッカーで選べる最後の日時 (今日の終わり)。未来の日は選べない (#346)。
+    /// 今の時刻を上限にすると、午前中に今日 12:00 の記録を開いたとき値が上限を超え、
+    /// ピッカーが引き下げて「変更あり」になりうるので、日の終わりにする
+    var latestSelectableDate: Date {
+        let calendar = Calendar.current
+        let startOfTomorrow = calendar.dateInterval(of: .day, for: now())?.end ?? now()
+        return startOfTomorrow.addingTimeInterval(-1)
+    }
 
     var hasChanges: Bool {
         guard let task = selectedTask else { 
