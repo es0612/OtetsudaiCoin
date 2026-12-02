@@ -54,8 +54,10 @@ final class HelpRecordEditViewTests: XCTestCase {
         // Given
         let view = HelpRecordEditView(viewModel: viewModel)
         
-        // When & Then
-        XCTAssertNoThrow(try view.inspect().find(text: "日時", locale: Locale(identifier: "ja")))
+        // When & Then: #346 日付だけを選ぶので、見出しは「記録日」、ピッカーは「日付」
+        XCTAssertNoThrow(try view.inspect().find(text: "記録日", locale: Locale(identifier: "ja")))
+        XCTAssertNoThrow(try view.inspect().find(text: "日付", locale: Locale(identifier: "ja")))
+        XCTAssertThrowsError(try view.inspect().find(text: "日時", locale: Locale(identifier: "ja")))
     }
     
     func testHelpRecordEditViewDisplaysDeleteButton() throws {
