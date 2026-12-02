@@ -452,7 +452,8 @@ class RecordViewModel: BaseViewModel {
         loadExistingCountsForCurrentDateAndChild()
     }
 
-    private static func normalizeToNoon(_ date: Date) -> Date {
+    /// その日の 12:00 にそろえる。記録画面と記録の編集 (#346) で同じ値にするため共有する
+    static func normalizeToNoon(_ date: Date) -> Date {
         let cal = Calendar.current
         let startOfDay = cal.startOfDay(for: date)
         return cal.date(byAdding: .hour, value: 12, to: startOfDay) ?? startOfDay

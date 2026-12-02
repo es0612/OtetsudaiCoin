@@ -11,17 +11,21 @@ class HelpRecordEditViewModel: BaseViewModel {
     private let child: Child
     private let helpRecordRepository: HelpRecordRepository
     private let helpTaskRepository: HelpTaskRepository
+    /// 「今」を返す。テストで固定できるように注入する (#346)
+    private let now: () -> Date
     
     init(
         helpRecord: HelpRecord,
         child: Child,
         helpRecordRepository: HelpRecordRepository,
-        helpTaskRepository: HelpTaskRepository
+        helpTaskRepository: HelpTaskRepository,
+        now: @escaping () -> Date = { Date() }
     ) {
         self.helpRecord = helpRecord
         self.child = child
         self.helpRecordRepository = helpRecordRepository
         self.helpTaskRepository = helpTaskRepository
+        self.now = now
         self.recordedDate = helpRecord.recordedAt
         super.init()
         
@@ -139,6 +143,16 @@ class HelpRecordEditViewModel: BaseViewModel {
             return
         }
         
+        // #346: 未来の日は保存しない。時刻ではなく日で比べる (今日のうちなら今より後でもよい)
+        let calendar = Calendar.current
+        if calendar.startOfDay(for: recordedDate) > calendar.startOfDay(for: now()) {
+            DebugLogger.warning("saveChanges failed: future date \(recordedDate)")
+            setError(String(localized: "未来の日付には変更できません"))
+            return
+        }
+        // 記録画面と同じく 12:00 にそろえる (履歴・並べ替えは日単位で絞る。#333・#339)
+        let normalizedDate = RecordViewModel.normalizeToNoon(recordedDate)
+        
         DebugLogger.info("saveChanges: Selected task - \(task.name) (ID: \(task.id))")
         setLoading(true)
         
@@ -151,7 +165,7 @@ class HelpRecordEditViewModel: BaseViewModel {
                     id: helpRecord.id,
                     childId: helpRecord.childId,
                     helpTaskId: task.id,
-                    recordedAt: recordedDate
+                    recordedAt: normalizedDate
                 )
                 
                 DebugLogger.debug("Updating record: \(updatedRecord.id)")
@@ -229,6 +243,15 @@ class HelpRecordEditViewModel: BaseViewModel {
         }
     }
     
+    /// 日付ピッカーで選べる最後の日時 (今日の終わり)。未来の日は選べない (#346)。
+    /// 今の時刻を上限にすると、午前中に今日 12:00 の記録を開いたとき値が上限を超え、
+    /// ピッカーが引き下げて「変更あり」になりうるので、日の終わりにする
+    var latestSelectableDate: Date {
+        let calendar = Calendar.current
+        let startOfTomorrow = calendar.dateInterval(of: .day, for: now())?.end ?? now()
+        return startOfTomorrow.addingTimeInterval(-1)
+    }
+
     var hasChanges: Bool {
         guard let task = selectedTask else { 
             DebugLogger.debug("hasChanges: false (no task selected)")

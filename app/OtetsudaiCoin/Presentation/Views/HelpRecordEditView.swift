@@ -109,11 +109,13 @@ struct HelpRecordEditView: View {
     }
     
     private var dateTimeSection: some View {
-        Section(header: Text("記録日時")) {
+        // #346: 記録画面と同じく日付だけを選び、未来の日は選べない (時刻は保存時に 12:00 にそろう)
+        Section(header: Text("記録日")) {
             DatePicker(
-                "日時",
+                "日付",
                 selection: $viewModel.recordedDate,
-                displayedComponents: [.date, .hourAndMinute]
+                in: ...viewModel.latestSelectableDate,
+                displayedComponents: .date
             )
             .datePickerStyle(CompactDatePickerStyle())
         }

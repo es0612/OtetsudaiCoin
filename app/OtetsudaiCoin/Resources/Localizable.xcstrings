@@ -1903,12 +1903,12 @@
         }
       }
     },
-    "日時" : {
+    "日付" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Date/Time"
+            "value" : "Date"
           }
         }
       }
@@ -2039,6 +2039,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unpaid period: "
+          }
+        }
+      }
+    },
+    "未来の日付には変更できません" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can't change this to a future date."
           }
         }
       }
@@ -2320,16 +2330,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recorded date"
-          }
-        }
-      }
-    },
-    "記録日時" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Record Date"
           }
         }
       }
