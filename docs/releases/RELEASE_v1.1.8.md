@@ -173,7 +173,7 @@ Thank you for using Otetsudai Coin!
 次の 2 つは **bump PR の merge → タグの push** の順で行う (v1.1.5 手順書 § 4 / PR #273)。
 
 - [ ] **承認されたら**、次の version への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235)
-- [ ] bump PR の merge 後すぐ `git tag -a v1.1.8 -m "v1.1.8" {ビルド元 commit} && git push origin v1.1.8` (承認前にタグを打たない)
+- [ ] bump PR の merge 後すぐ `git tag -a v1.1.8 -m "v1.1.8" 636641d && git push origin v1.1.8` (`636641d` = build 158 のビルド元) (承認前にタグを打たない)
 - [ ] 公開後に `scripts/release-status.sh` で 1.1.8 を実測する
 - [ ] GitHub Release を作成 (§ 2.1 / § 2.3)
 - [ ] `release-retrospective` skill で振り返り
