@@ -1,6 +1,6 @@
 # v1.1.8 リリース手順書
 
-ステータス: **in-progress** (手順書の下書き。ASC の操作は未着手)
+ステータス: **in-progress** (2026-12-02 に ASC へ書き込み済み・build 158 を紐付け済み。「審査へ提出」は未実施)
 
 このドキュメントは v1.1.8 を App Store Connect (ASC) へ提出するための手順書です。ASC への入力は `asc-submission-prep` skill (Chrome 経路) で行い、「審査へ提出」は人が押すか、人のチャットでの依頼を受けて Claude が押します。
 
@@ -9,7 +9,7 @@
 - ASC で公開中: **1.1.7** (2026-11-24 公開)。2026-11-30 に `scripts/release-status.sh` (iTunes Lookup API、JP / US) で実測。前回公開から 6 日
 - 基準タグ: `v1.1.7` (最新タグと一致。GitHub Release もあり)
 - Marketing Version: **1.1.8** (承認済み 1.1.7 の train を閉じるため #335 で bump 済み。pbxproj 6 箇所)
-- Build Number: pbxproj は **154** (Xcode Cloud の採番の下限)。提出するのは **build {未定}** (Xcode Cloud。下の「利用者に見える最後の変更」以降の commit から。TestFlight の一覧は未確認)
+- Build Number: pbxproj は **154** (Xcode Cloud の採番の下限)。提出するのは **build 158** (Xcode Cloud が #343 の merge commit `636641d` から Xcode 27.2 で作成。TestFlight で「提出準備完了」。2026-12-02 の triage で「build 158 で今進める」と決定し、#346 は次の版に回す)
 - ASC Age Rating で「広告」=「はい」(#86、AdMob 統合済みのため必須)
 - 今回のテーマ: **午前中に付けた今日のお手伝いが、すぐ履歴と並べ替えに反映される** (#333・#339)。v1.1.7 の振り返りで決めた「利用者に見えるテーマが 1 つ merge されたら、その版を出す」(`.kiro/steering/issue-triage-rules.md`) の最初の版。Core Data のモデルは変わらない
 - #332 (支払いリマインドの月ずれ) も入れる。「1.1.8 を待たせない。提出の時点で merge 済みなら同じ版に入れる」(2026-12-01 の triage で決定) のとおり、提出前の 2026-12-01 に #343 で merge した。実際の通知は月初にしか確かめられないので #332 は validating (1.1.8 の配信後の最初の 1 日に確かめる)
@@ -42,7 +42,7 @@
 | 差分表の一括 OK | 人 | 表に無い書き込みはしない |
 | バージョン `1.1.8` の作成 | Claude (OK 後) | 作成したバージョンは消せない |
 | What's New (ja / en) の入力 | Claude (OK 後) | § 2 の文面 |
-| ビルドの紐付け | Claude (OK 後) | バージョン 1.1.8・build {未定} |
+| ビルドの紐付け | Claude (OK 後) | バージョン 1.1.8・build 158 |
 | App Privacy・輸出コンプライアンス・年齢制限の確認 | **人** | 申告なので Claude は回答しない |
 | **§ 3 の空欄が 0 件であることを確かめる** | Claude | 下のコマンドが `ok: ... (§ 3 の空欄 0 件 ...)` と出す。`warn:` で空欄が出たら「審査へ提出」に進まず、その項目を人に見せる (#290) |
 | 「審査用に追加」→「審査へ提出」 | **人** (チャットでの依頼があれば Claude) | |
@@ -65,16 +65,19 @@
 
 > 新バージョンを作るとプロモーションテキストが ja / en とも空になることがある (v1.1.5・v1.1.6 で発生)。dry-run で空なら前の版の値を入れ直す。
 
-### 1.3 dry-run の結果 (未実施、書き込み 0 件)
+### 1.3 dry-run と書き込みの結果 (2026-12-02)
 
-| 項目 | ロケール | ASC 現在値 | リポ値 | 分類 | 入力元 |
+dry-run (書き込み 0 件) の差分表を確認ページで出し、人が一括 OK した後に書き込んだ。
+
+| 項目 | ロケール | dry-run 時の ASC | 書いた値 | 分類 | 書き込み後の読み戻し |
 | --- | --- | --- | --- | --- | --- |
-| バージョン | - | | 1.1.8 | create-version | pbxproj `MARKETING_VERSION` |
-| ビルド | - | | build {未定} | update | TestFlight / Xcode Cloud |
-| What's New | ja / en | | § 2.1 / § 2.3 | update | この手順書 |
-| 審査ノート | - | | § 2.2 | update | この手順書 |
-| プロモーションテキスト | ja / en | | 前の版の値 | 空なら update | 前の版の ASC 値 |
-| 年齢制限「広告」 | - | | はい | バージョン作成後に再確認 | #86 |
+| バージョン | - | 1.1.7 のみ | 1.1.8 | create-version | サイドバー「1.1.8 提出準備中」 |
+| ビルド | - | - | build 158 (1.1.8) | update | ビルド欄「158 / 1.1.8」。輸出コンプライアンスの質問は出なかった |
+| What's New | ja / en | 1.1.7 の文 | § 2.1 / § 2.3 | update | 再読み込みで全文一致 (ja 238 字 / en 450 字) |
+| 審査ノート | - | 1.1.7 の文 | § 2.2 | update | 再読み込みで全文一致 (677 字) |
+| プロモーションテキスト | ja / en | 作成後に読む | - | unchanged | 1.1.7 の値が引き継がれていた (ja 56 字 / en 132 字、全文一致)。書き込みなし |
+| 連絡先 | - | 作成後に読む | - | unchanged | 名・姓・電話・メールとも引き継がれていた |
+| 年齢制限「広告」 | - | はい | - | unchanged | 作成後にウィザードを開いて 7 ステップとも未回答 0 件・`advertising=true`。キャンセルで閉じた |
 
 ## 2. 文言ドラフト
 
@@ -129,36 +132,36 @@ Thank you for using Otetsudai Coin!
 
 ### コード / プロジェクト
 
-- [ ] `MARKETING_VERSION` = `1.1.8` (公開中・基準タグより高い。pbxproj 6 箇所すべて) ← ITMS-90186 / 90062 対策
+- [x] `MARKETING_VERSION` = `1.1.8` (公開中・基準タグより高い。pbxproj 6 箇所すべて) ← ITMS-90186 / 90062 対策
   - 担当: Claude
   - 取り方: `/bin/bash scripts/release-status.sh` と `grep -c 'MARKETING_VERSION = 1.1.8;' app/OtetsudaiCoin.xcodeproj/project.pbxproj`
-  - 証拠:
-- [ ] `CURRENT_PROJECT_VERSION` が TestFlight の最新ビルド以上 ← ITMS-90478 対策
+  - 証拠: 2026-12-02、main `5d92d5a`。`公開中: 1.1.7 (JP 2026-11-24 / US 1.1.7 2026-11-24)`・`基準タグ: v1.1.7  最新タグ: v1.1.7 (一致)`。grep -c は `6`
+- [x] `CURRENT_PROJECT_VERSION` が TestFlight の最新ビルド以上 ← ITMS-90478 対策
   - 担当: Claude
   - 取り方: pbxproj の値と、TestFlight (ASC) の最新ビルド番号を並べる。Xcode Cloud が採番するので pbxproj は下限
-  - 証拠:
-- [ ] `release-version-bump-check.yml` が green
+  - 証拠: 2026-12-02。pbxproj は 6 箇所とも `154`、TestFlight の 1.1.8 は build 154〜158 (最新 158、すべて提出準備完了)。Xcode Cloud が pbxproj の 154 を下限に採番しており、158 のアップロードは ITMS-90478 なしで通った
+- [x] `release-version-bump-check.yml` が green
   - 担当: Claude
   - 取り方: bump PR の `gh pr checks 335` で `Verify version bump` が pass。短時間の pass は skip のことがあるので、`gh run view {run id} --log | grep -E 'HEAD :|BASE :|check passed'` で比較の行まで写す
-  - 証拠:
-- [ ] ビルド元の commit でユニットテストが green
+  - 証拠: 2026-12-02 に読んだ。`Verify version bump	pass	5s` (run 46216795193)。ログ: `HEAD : MARKETING_VERSION=1.1.8 CURRENT_PROJECT_VERSION=154` / `BASE : MARKETING_VERSION=1.1.6 CURRENT_PROJECT_VERSION=136` / `Version bump check passed` (BASE が 1.1.6 なのは、PR #335 の時点で `v1.1.7` タグがまだ無かったため。公開中の 1.1.7 より高いことは上の項目で確かめた)
+- [x] ビルド元の commit でユニットテストが green
   - 担当: Claude (この workflow はユニットテストを流さないので、ローカルで流す)
   - 取り方: 提出する build のビルド元 commit で `xcodebuild test ... > "$LOG" 2>&1; grep -E -A6 '\*\* TEST|Failing tests:' "$LOG"` (skill `running-xcodebuild-tests-and-date-fixtures` の形)
-  - 証拠:
-- [ ] ja / en 両方のロケールで起動する
+  - 証拠: 2026-12-02 14:23〜14:25。main `5d92d5a` (`git diff 636641d 5d92d5a -- app/` は 0 行なので、アプリのコードはビルド元 `636641d` と同じ) で `-only-testing:OtetsudaiCoinTests`、iPhone 17 Pro (iOS 26.5) Simulator。`** TEST SUCCEEDED **`、673 件 passed・0 件 failed。手元は Xcode 26.6 で、build 158 を作った Xcode 27.2 とは別
+- [x] ja / en 両方のロケールで起動する
   - 担当: Claude (Simulator。`ios-simulator-locale-testing` skill で `-AppleLanguages` を起動ごとに切り替える)
   - 取り方: ビルド元 commit を ja / en で起動し、各ロケールで最初に見えた画面のスクショを Read で目視する。証拠には日付・端末・commit と、各ロケールで見えた文言を書く (例「ja: ホームに『おてつだいコイン』／en: ホームに『Otetsudai Coin』」)
-  - 証拠:
+  - 証拠: 2026-12-02、上のテストと同じ Debug ビルド (`5d92d5a`) を iPhone 17 Pro (iOS 26.5) Simulator で起動。ja: ホームに「おてつだいコイン」「お子様を選択」、タブ「ホーム／記録／設定」／en: ホームに「OtetsudaiCoin」「Select Child」、タブ「Home／Record／Settings」。あわせて、提出する build 158 そのもの (TestFlight から入れたもの) を iPhone 16 Pro (iOS 27.2.1) で `devicectl` から既定 (ja) と `-AppleLanguages (en)` で起動し、どちらも 8 秒後にプロセスが残っていた (画面の文言は実機では見ていない)
 
 ### App Store Connect
 
-- [ ] `asc-submission-prep` の dry-run 差分表を確認し、一括 OK (人)
-- [ ] バージョン `1.1.8` を作成、ビルドを紐付け (build {未定})
-- [ ] 審査ノート (§ 2.2) を入力し、再読み込みして全文一致を確認
-- [ ] プロモーションテキストが空なら前の版の値を入れ直し、再読み込みして全文一致を確認
-- [ ] What's New (ja § 2.1 / en § 2.3) を入力し、再読み込みして全文一致を確認 (「無効な文字」エラーなし)
-- [ ] 年齢制限: 「広告」=「はい」(人)
-- [ ] App Privacy・輸出コンプライアンスを確認 (人)
+- [x] `asc-submission-prep` の dry-run 差分表を確認し、一括 OK (人) — 2026-12-02、確認ページで build 158 を選び、チャットの選択式で「表どおりまとめて書き込む」
+- [x] バージョン `1.1.8` を作成、ビルドを紐付け (build 158) — 2026-12-02、再読み込みでサイドバー「1.1.8 提出準備中」・ビルド欄「158 / 1.1.8」
+- [x] 審査ノート (§ 2.2) を入力し、再読み込みして全文一致を確認 — 677 字で一致
+- [x] プロモーションテキストが空なら前の版の値を入れ直し、再読み込みして全文一致を確認 — 空ではなく、1.1.7 の値 (ja 56 字 / en 132 字) が引き継がれていた。書き込みなし
+- [x] What's New (ja § 2.1 / en § 2.3) を入力し、再読み込みして全文一致を確認 (「無効な文字」エラーなし) — ja 238 字 / en 450 字で一致、エラー表示なし
+- [x] 年齢制限: 「広告」=「はい」(人) — 回答は前の版のまま変えていない。2026-12-02 のバージョン作成後に Claude がウィザードを読み、7 ステップとも未回答 0 件・`advertising=true` (キャンセルで閉じ、書き込みなし)
+- [x] App Privacy・輸出コンプライアンスを確認 (人) — 2026-12-02、オーナーがチャットの選択式で「今の申告のままでよい」と回答。そのとき見せた事実: App プライバシーは 7 か月前に公開した申告のまま (デバイス ID・サードパーティ広告・ユーザーに関連付けない、の 1 種類。エラー表示なし)、pbxproj に `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`、build 158 の紐付けで輸出コンプライアンスの質問は出なかった
 
 ### 提出
 
