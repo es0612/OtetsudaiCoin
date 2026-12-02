@@ -1,6 +1,6 @@
 # v1.1.8 リリース手順書
 
-ステータス: **in-progress** (2026-12-02 に ASC へ書き込み済み・build 158 を紐付け済み。「審査へ提出」は未実施)
+ステータス: **validating** (2026-12-02 15:00 に build 158 で審査へ提出。ASC は「1.1.8 審査待ち」)
 
 このドキュメントは v1.1.8 を App Store Connect (ASC) へ提出するための手順書です。ASC への入力は `asc-submission-prep` skill (Chrome 経路) で行い、「審査へ提出」は人が押すか、人のチャットでの依頼を受けて Claude が押します。
 
@@ -165,14 +165,15 @@ Thank you for using Otetsudai Coin!
 
 ### 提出
 
-- [ ] 「審査用に追加」→「審査へ提出」({日時}、{誰が操作したか}。提出物の一覧と、再読み込み後のサイドバーの状態)
+- [x] 「審査用に追加」→「審査へ提出」(2026-12-02 15:00 JST。オーナーがチャットで「審査は出して OK」と依頼し、Claude が操作。提出物の下書きは「iOS アプリ 1.1.8 / 1.1.8 (158)」の 1 項目だけで、質問のダイアログは出なかった。「1項目が提出されました」の後に再読み込みして、サイドバーが「1.1.8 審査待ち」)
+  - 未確認: iPad の iOS 27 での起動 (手元に Xcode 27 が無く、iOS 27 の Simulator を用意できなかった。オーナーに伝えたうえで提出)
 
 ## 4. 完了後タスク
 
 次の 2 つは **bump PR の merge → タグの push** の順で行う (v1.1.5 手順書 § 4 / PR #273)。
 
 - [ ] **承認されたら**、次の version への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235)
-- [ ] bump PR の merge 後すぐ `git tag -a v1.1.8 -m "v1.1.8" {ビルド元 commit} && git push origin v1.1.8` (承認前にタグを打たない)
+- [ ] bump PR の merge 後すぐ `git tag -a v1.1.8 -m "v1.1.8" 636641d && git push origin v1.1.8` (`636641d` = build 158 のビルド元) (承認前にタグを打たない)
 - [ ] 公開後に `scripts/release-status.sh` で 1.1.8 を実測する
 - [ ] GitHub Release を作成 (§ 2.1 / § 2.3)
 - [ ] `release-retrospective` skill で振り返り
