@@ -1,6 +1,6 @@
 # v1.1.8 リリース手順書
 
-ステータス: **validating** (2026-12-02 15:00 に build 158 で審査へ提出。ASC は「1.1.8 審査待ち」)
+ステータス: **done** (2026-12-02 15:00 に build 158 で審査へ提出し、2026-12-03 に公開 (JP / US)。振り返り § 5 は未記入)
 
 このドキュメントは v1.1.8 を App Store Connect (ASC) へ提出するための手順書です。ASC への入力は `asc-submission-prep` skill (Chrome 経路) で行い、「審査へ提出」は人が押すか、人のチャットでの依頼を受けて Claude が押します。
 
@@ -172,10 +172,10 @@ Thank you for using Otetsudai Coin!
 
 次の 2 つは **bump PR の merge → タグの push** の順で行う (v1.1.5 手順書 § 4 / PR #273)。
 
-- [ ] **承認されたら**、次の version への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235)
-- [ ] bump PR の merge 後すぐ `git tag -a v1.1.8 -m "v1.1.8" 636641d && git push origin v1.1.8` (`636641d` = build 158 のビルド元) (承認前にタグを打たない)
-- [ ] 公開後に `scripts/release-status.sh` で 1.1.8 を実測する
-- [ ] GitHub Release を作成 (§ 2.1 / § 2.3)
+- [x] **承認されたら**、次の version への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235) ※ 2026-12-04、PR #355 (1.1.9 / build 160) を 04:15Z に merge (`578e842`)。CI の `Verify version bump` は `HEAD : MARKETING_VERSION=1.1.9 CURRENT_PROJECT_VERSION=160` / `BASE : MARKETING_VERSION=1.1.7 CURRENT_PROJECT_VERSION=141` / `Version bump check passed`。公開 (US 2026-12-02 20:15Z) から約 32 時間。その間に main へ merge した PR は 0 件。2026-12-03 21:00 UTC の Published Version Check が bump 忘れで失敗して検出していた (#306)。build 160 は「提出時の TestFlight の最新は 158、その後 `app/` を変えた #349 の merge で 159 が作られた可能性」からの下限で、ASC の画面では確かめていない
+- [x] bump PR の merge 後すぐ `git tag -a v1.1.8 -m "v1.1.8" 636641d && git push origin v1.1.8` (`636641d` = build 158 のビルド元) (承認前にタグを打たない) ※ 2026-12-04、push 済み。`git rev-parse v1.1.8^{commit}` = `636641d`
+- [x] 公開後に `scripts/release-status.sh` で 1.1.8 を実測する ※ 2026-12-04、公開中 1.1.8 (JP / US とも 2026-12-03)。タグ v1.1.8 と一致、GitHub Release あり、判定 ok。未出荷は fix 1 件 (#349 / #346)
+- [x] GitHub Release を作成 (§ 2.1 / § 2.3) ※ 2026-12-04、https://github.com/es0612/OtetsudaiCoin/releases/tag/v1.1.8 。本文は § 2.1 / § 2.3 のコードブロックの中身と「App Store build 158 (source: 636641d)」
 - [ ] `release-retrospective` skill で振り返り
 
 ## 5. 振り返り (Retrospective)
