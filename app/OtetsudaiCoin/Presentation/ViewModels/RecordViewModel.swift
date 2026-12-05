@@ -43,6 +43,10 @@ class RecordViewModel: BaseViewModel {
     private var loadChildrenTask: Task<Void, Never>?
     private var loadCountsTask: Task<Void, Never>?
     private var loadRecordedDaysTask: Task<Void, Never>?
+    private let now: () -> Date
+    /// 最後に見た「今日」の年月日。日をまたいだかの判定に使う (#354)。
+    /// 時刻 (その日の 0:00) で持つと、タイムゾーンが変わったときに一致しなくなるので年月日で持つ
+    private var lastSeenDay: DateComponents
 
     init(
         childRepository: ChildRepository,
@@ -50,7 +54,8 @@ class RecordViewModel: BaseViewModel {
         helpRecordRepository: HelpRecordRepository,
         soundService: SoundServiceProtocol? = nil,
         hapticFeedback: HapticFeedbackProviding? = nil,
-        feedbackSettings: FeedbackSettingsServiceProtocol? = nil
+        feedbackSettings: FeedbackSettingsServiceProtocol? = nil,
+        now: @escaping () -> Date = { Date() }
     ) {
         self.childRepository = childRepository
         self.helpTaskRepository = helpTaskRepository
@@ -58,7 +63,12 @@ class RecordViewModel: BaseViewModel {
         self.soundService = soundService ?? SoundService()
         self.hapticFeedback = hapticFeedback ?? SystemHapticFeedbackProvider()
         self.feedbackSettings = feedbackSettings ?? FeedbackSettingsService()
+        self.now = now
+        let current = now()
+        self.lastSeenDay = RecordViewModel.dayComponents(current)
         super.init()
+        self.recordedDate = current
+        self.displayedMonth = RecordViewModel.startOfMonth(current)
     }
 
     /// 触覚は設定で OFF にできる。発火箇所が増えてもガードの入れ忘れが起きないよう
@@ -452,11 +462,39 @@ class RecordViewModel: BaseViewModel {
         loadExistingCountsForCurrentDateAndChild()
     }
 
+    /// 日をまたいで前面に戻ったとき、記録日が「前の今日」のままなら今日に合わせ直す (#354)。
+    /// ViewModel はアプリが動いている間ずっと同じもの (#152) なので、合わせ直さないと
+    /// 翌朝の記録が前の日 (月末なら前の月) に入る。親が意図して選んだ過去の日 (昨日など) は残す。
+    /// 合わせ直したことは画面で知らせない (見出しは「今日のお手伝い」のまま正しくなる)。
+    @MainActor
+    func syncToTodayIfDayChanged() {
+        let current = now()
+        let today = Self.dayComponents(current)
+        // 時計を戻された場合も「日が変わった」として扱う (`>` ではなく `!=`)
+        guard today != lastSeenDay else { return }
+        let previousDay = lastSeenDay
+        lastSeenDay = today
+        guard Self.dayComponents(recordedDate) == previousDay else { return }
+
+        recordedDate = Self.normalizeToNoon(current)
+        // カレンダーは前の今日の月を出していたときだけ今日の月へ移す (親が別の月を見ていたら動かさない)
+        let shownMonth = Calendar.current.dateComponents([.year, .month], from: displayedMonth)
+        if shownMonth.year == previousDay.year && shownMonth.month == previousDay.month {
+            displayedMonth = Self.startOfMonth(current)
+        }
+        loadExistingCountsForCurrentDateAndChild()
+        loadRecordedDaysForDisplayedMonth()
+    }
+
     /// その日の 12:00 にそろえる。記録画面と記録の編集 (#346) で同じ値にするため共有する
     static func normalizeToNoon(_ date: Date) -> Date {
         let cal = Calendar.current
         let startOfDay = cal.startOfDay(for: date)
         return cal.date(byAdding: .hour, value: 12, to: startOfDay) ?? startOfDay
+    }
+
+    static func dayComponents(_ date: Date) -> DateComponents {
+        Calendar.current.dateComponents([.year, .month, .day], from: date)
     }
 
     static func startOfMonth(_ date: Date) -> Date {

@@ -4,6 +4,7 @@ struct RecordView: View {
     @Bindable var viewModel: RecordViewModel
     @State private var showCoinAnimation = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
 
     // AX 最大では 2 列のカードにタスク名が収まらず「下の子の面…」と切れ (10 件中 7 件)、
     // 「10コイン」や一括モードの「選択中」も折り返していた (#260)。AX サイズのときだけ 1 列にする
@@ -82,7 +83,15 @@ struct RecordView: View {
             .onAppear {
                 // エラーメッセージのみクリアし、成功メッセージは保持
                 viewModel.clearErrorMessage()
+                // #354: 日をまたいでからタブを開いたとき、記録日を今日に合わせ直す
+                viewModel.syncToTodayIfDayChanged()
                 viewModel.loadData()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                // #354: 背面で止まっていたアプリを翌朝に開いたとき (onAppear は呼ばれない)
+                if newPhase == .active {
+                    viewModel.syncToTodayIfDayChanged()
+                }
             }
         }
         .overlay {

@@ -964,4 +964,178 @@ final class RecordViewModelTests: XCTestCase {
         XCTAssertEqual(mockHaptic.taskSelectionCallCount, 0)
         XCTAssertEqual(viewModel.selectedTaskIds, [task.id], "触覚 OFF でも選択自体は機能するべき")
     }
+
+    // MARK: - #354 日をまたいで前面に戻ったときの記録日
+
+    /// テストの中で時計を進めるための箱 (ViewModel の `now` から読む)
+    private final class TestClock {
+        var now: Date
+        init(_ now: Date) { self.now = now }
+    }
+
+    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
+        Calendar.current.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+    }
+
+    @MainActor
+    private func makeViewModel(clock: TestClock) -> RecordViewModel {
+        RecordViewModel(
+            childRepository: mockChildRepository,
+            helpTaskRepository: mockHelpTaskRepository,
+            helpRecordRepository: mockHelpRecordRepository,
+            soundService: mockSoundService,
+            hapticFeedback: mockHaptic,
+            feedbackSettings: fakeFeedbackSettings,
+            now: { clock.now }
+        )
+    }
+
+    @MainActor
+    func test_syncToToday_untouchedDate_rollsToNewDay_acrossYearAndAgain() {
+        // 12/31 21:00 に作った (= 日を選んでいない) ViewModel を、元日の 7:30 に前面へ戻す
+        let clock = TestClock(date(2026, 12, 31, 21))
+        let vm = makeViewModel(clock: clock)
+
+        clock.now = date(2027, 1, 1, 7, 30)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2027, 1, 1, 12), "記録日は今日 (1/1) の 12:00 になる")
+        XCTAssertEqual(vm.displayedMonth, date(2027, 1, 1), "カレンダーも今日の月 (年をまたいで 2027年1月) に移る")
+
+        // 2 周目: 次の日にもう一度前面に戻すと、また今日に合わせる
+        clock.now = date(2027, 1, 2, 6)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2027, 1, 2, 12))
+        XCTAssertEqual(vm.displayedMonth, date(2027, 1, 1))
+    }
+
+    @MainActor
+    func test_syncToToday_todaySelectedExplicitly_rollsToNewDay() {
+        // 11/30 にカレンダーで「今日 (30)」を押してから、翌朝に前面へ戻す
+        let clock = TestClock(date(2026, 11, 30, 21))
+        let vm = makeViewModel(clock: clock)
+        vm.selectDay(30, today: clock.now)
+        XCTAssertEqual(vm.recordedDate, date(2026, 11, 30, 12))
+
+        clock.now = date(2026, 12, 1, 7, 30)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2026, 12, 1, 12), "前の今日を選んでいたなら今日に合わせる")
+        XCTAssertEqual(vm.displayedMonth, date(2026, 12, 1))
+    }
+
+    @MainActor
+    func test_syncToToday_pastDaySelected_keepsSelection_evenNextDayAgain() {
+        // 11/30 に、親が意図して昨日 (29) を選んだ
+        let clock = TestClock(date(2026, 11, 30, 21))
+        let vm = makeViewModel(clock: clock)
+        vm.selectDay(29, today: clock.now)
+
+        clock.now = date(2026, 12, 1, 7, 30)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2026, 11, 29, 12), "親が選んだ過去の日はそのまま残す")
+        XCTAssertEqual(vm.displayedMonth, date(2026, 11, 1), "カレンダーの月も動かさない")
+
+        // 2 周目: さらに次の日に戻しても、選んだ日は残る
+        clock.now = date(2026, 12, 2, 7)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2026, 11, 29, 12))
+    }
+
+    @MainActor
+    func test_syncToToday_sameDay_keepsSelection() {
+        // 同じ日のうちに前面へ戻しただけなら何も変えない (選んだ昨日も残る)
+        let clock = TestClock(date(2026, 11, 30, 8))
+        let vm = makeViewModel(clock: clock)
+        vm.selectDay(29, today: clock.now)
+
+        clock.now = date(2026, 11, 30, 23, 59)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2026, 11, 29, 12))
+        XCTAssertEqual(vm.displayedMonth, date(2026, 11, 1))
+    }
+
+    @MainActor
+    func test_syncToToday_reloadsCountsAndRecordedDaysForNewDay() async {
+        // 合わせ直した日の件数 (#73) とカレンダーの記録ドットを読み直す
+        let clock = TestClock(date(2026, 11, 30, 21))
+        let vm = makeViewModel(clock: clock)
+        let child = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
+        let taskId = UUID()
+        vm.selectedChild = child
+        mockHelpRecordRepository.records = [
+            HelpRecord(id: UUID(), childId: child.id, helpTaskId: taskId, recordedAt: date(2026, 12, 1, 12))
+        ]
+
+        clock.now = date(2026, 12, 1, 7, 30)
+        vm.syncToTodayIfDayChanged()
+
+        await waitUntil { vm.existingRecordCount(for: taskId) == 1 && vm.recordedDays == [1] }
+        XCTAssertEqual(vm.existingRecordCount(for: taskId), 1)
+        XCTAssertEqual(vm.recordedDays, [1])
+    }
+
+    @MainActor
+    func test_syncToToday_pickTodayAfterKeepingPastDay_rollsNextDay() {
+        // 11/30 に昨日を選ぶ → 12/1 は残る → 12/1 に今日を押す → 12/2 には今日へ動く (3 周目)
+        let clock = TestClock(date(2026, 11, 30, 21))
+        let vm = makeViewModel(clock: clock)
+        vm.selectDay(29, today: clock.now)
+
+        clock.now = date(2026, 12, 1, 7)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2026, 11, 29, 12))
+
+        vm.goToNextMonth(today: clock.now)
+        vm.selectDay(1, today: clock.now)
+        XCTAssertEqual(vm.recordedDate, date(2026, 12, 1, 12))
+
+        clock.now = date(2026, 12, 2, 7)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2026, 12, 2, 12), "日が変わらなかった回も「最後に見た今日」は進めておく")
+    }
+
+    @MainActor
+    func test_syncToToday_clockMovedBack_movesToEarlierToday() {
+        // 時計を戻された (12/5 → 12/1) ときも、記録日が未来に残らないよう今日に合わせる
+        let clock = TestClock(date(2026, 12, 5, 9))
+        let vm = makeViewModel(clock: clock)
+
+        clock.now = date(2026, 12, 1, 9)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2026, 12, 1, 12))
+    }
+
+    @MainActor
+    func test_syncToToday_parentBrowsingAnotherMonth_keepsCalendarMonth() {
+        // 日は選ばずにカレンダーで 10 月を見ていた → 翌日、記録日は今日になるがカレンダーの月は動かさない
+        let clock = TestClock(date(2026, 11, 30, 21))
+        let vm = makeViewModel(clock: clock)
+        vm.goToPreviousMonth()
+        XCTAssertEqual(vm.displayedMonth, date(2026, 10, 1))
+
+        clock.now = date(2026, 12, 1, 7)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, date(2026, 12, 1, 12))
+        XCTAssertEqual(vm.displayedMonth, date(2026, 10, 1))
+    }
+
+    @MainActor
+    func test_syncToToday_timeZoneChanged_stillRollsToNewDay() {
+        // 日本 (JST) で作り、米国西海岸 (PST) へ移って翌朝に開く。日は選んでいない
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        func zoned(_ id: String, _ y: Int, _ m: Int, _ d: Int, _ h: Int) -> Date {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = TimeZone(identifier: id)!
+            return cal.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+        }
+
+        NSTimeZone.default = TimeZone(identifier: "Asia/Tokyo")!
+        let clock = TestClock(zoned("Asia/Tokyo", 2026, 11, 30, 21))
+        let vm = makeViewModel(clock: clock)
+
+        NSTimeZone.default = TimeZone(identifier: "America/Los_Angeles")!
+        clock.now = zoned("America/Los_Angeles", 2026, 12, 1, 7)
+        vm.syncToTodayIfDayChanged()
+        XCTAssertEqual(vm.recordedDate, zoned("America/Los_Angeles", 2026, 12, 1, 12))
+    }
 }
