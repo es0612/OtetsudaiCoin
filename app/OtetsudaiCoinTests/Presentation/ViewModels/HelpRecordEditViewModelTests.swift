@@ -252,4 +252,68 @@ final class HelpRecordEditViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorMessage)
         XCTAssertNil(viewModel.successMessage)
     }
+
+    // MARK: - #353 無効のお手伝いの記録を編集する
+
+    /// 無効のお手伝い B の 11/10 の記録と、有効なお手伝い A がある状態を作る
+    @MainActor
+    private func makeInactiveTaskViewModel(inactiveTaskExists: Bool = true)
+        -> (HelpRecordEditViewModel, HelpRecord, active: HelpTask, inactive: HelpTask) {
+        let active = HelpTask(id: UUID(), name: "食器を出す", isActive: true, coinRate: 10)
+        let inactive = HelpTask(id: UUID(), name: "お風呂掃除", isActive: false, coinRate: 30)
+        mockHelpTaskRepository.tasks = inactiveTaskExists ? [active, inactive] : [active]
+        let record = HelpRecord(id: UUID(), childId: child.id, helpTaskId: inactive.id,
+                                recordedAt: fixedDate(dayOffset: -22, hour: 12))  // 11/10 12:00
+        mockHelpRecordRepository.records = [record]
+        let vm = HelpRecordEditViewModel(
+            helpRecord: record,
+            child: child,
+            helpRecordRepository: mockHelpRecordRepository,
+            helpTaskRepository: mockHelpTaskRepository,
+            now: { self.fixedDate(dayOffset: 0, hour: 10) }
+        )
+        return (vm, record, active, inactive)
+    }
+
+    @MainActor
+    func testLoadDataKeepsInactiveTaskOfRecordSelected() async {
+        let (vm, _, active, inactive) = makeInactiveTaskViewModel()
+
+        vm.loadData()
+        await waitUntil { !vm.isLoading }
+
+        XCTAssertEqual(vm.selectedTask?.id, inactive.id, "記録のお手伝いが無効でも、そのお手伝いを選んだ状態にする")
+        XCTAssertEqual(vm.availableTasks.map(\.id), [inactive.id, active.id], "無効のお手伝いは一覧の先頭に足す")
+        XCTAssertFalse(vm.hasChanges, "何も触っていなければ保存できない")
+    }
+
+    @MainActor
+    func testSaveAfterChangingOnlyDateKeepsInactiveTask() async {
+        let (vm, record, _, inactive) = makeInactiveTaskViewModel()
+        vm.loadData()
+        await waitUntil { !vm.isLoading }
+
+        vm.recordedDate = fixedDate(dayOffset: -21, hour: 12)  // 11/11 に動かす
+        XCTAssertTrue(vm.hasChanges)
+        vm.saveChanges()
+        await waitUntil { !vm.isLoading }
+
+        XCTAssertNil(vm.errorMessage)
+        let saved = mockHelpRecordRepository.records.first { $0.id == record.id }
+        XCTAssertEqual(saved?.helpTaskId, inactive.id, "日付だけ直したなら、お手伝い (とコイン) は変わらない")
+        XCTAssertEqual(saved?.recordedAt, fixedDate(dayOffset: -21, hour: 12))
+    }
+
+    @MainActor
+    func testLoadDataDoesNotPickAnotherTaskWhenRecordTaskIsMissing() async {
+        // 記録のお手伝いが見つからないときも、別のお手伝いを勝手に選ばない
+        let (vm, _, active, _) = makeInactiveTaskViewModel(inactiveTaskExists: false)
+
+        vm.loadData()
+        await waitUntil { !vm.isLoading }
+
+        XCTAssertNil(vm.selectedTask)
+        XCTAssertEqual(vm.availableTasks.map(\.id), [active.id])
+        XCTAssertFalse(vm.hasChanges)
+    }
 }
