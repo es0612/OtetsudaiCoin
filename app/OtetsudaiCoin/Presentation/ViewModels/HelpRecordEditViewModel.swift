@@ -62,7 +62,14 @@ class HelpRecordEditViewModel: BaseViewModel {
             
             do {
                 DebugLogger.debug("Calling helpTaskRepository.findActive()")
-                let tasks = try await helpTaskRepository.findActive()
+                var tasks = try await helpTaskRepository.findActive()
+                
+                // #353: 記録のお手伝いが無効でも、そのお手伝いだけは一覧の先頭に足して選べる状態にする。
+                // 足さないと、日付だけ直したつもりでも別のお手伝い (とコイン) に書き換わる
+                if !tasks.contains(where: { $0.id == helpRecord.helpTaskId }),
+                   let recordTask = try await helpTaskRepository.findById(helpRecord.helpTaskId) {
+                    tasks.insert(recordTask, at: 0)
+                }
                 
                 // Taskがキャンセルされているかチェック
                 try Task.checkCancellation()
@@ -71,7 +78,7 @@ class HelpRecordEditViewModel: BaseViewModel {
                     DebugLogger.logViewModelState(
                         viewModel: "HelpRecordEditViewModel",
                         state: "Tasks Loaded",
-                        details: "Found \(tasks.count) active tasks"
+                        details: "Found \(tasks.count) tasks (active + the record's own task)"
                     )
                     
                     availableTasks = tasks
@@ -79,12 +86,10 @@ class HelpRecordEditViewModel: BaseViewModel {
                     // 現在のタスクを選択状態にする
                     selectedTask = tasks.first { $0.id == helpRecord.helpTaskId }
                     
-                    // タスクが見つからない場合のログ出力
+                    // タスクが見つからない場合のログ出力。
+                    // 別のお手伝いを勝手に選ぶと記録が書き換わるので、選ばずに親に選んでもらう (#353)
                     if selectedTask == nil && !tasks.isEmpty {
-                        DebugLogger.warning("既存のタスクID \(helpRecord.helpTaskId) がアクティブなタスクリストに見つかりません")
-                        // 最初のタスクをデフォルトで選択
-                        selectedTask = tasks.first
-                        DebugLogger.info("デフォルトタスクを選択: \(selectedTask?.name ?? "None")")
+                        DebugLogger.warning("既存のタスクID \(helpRecord.helpTaskId) が見つかりません。お手伝いは選ばずにおきます")
                     } else if selectedTask != nil {
                         DebugLogger.info("既存タスクを選択: \(selectedTask!.name)")
                     } else {
