@@ -122,4 +122,24 @@ final class HelpRecordEditViewTests: XCTestCase {
             "非選択時の円が taskIconUnselectedFill でない / observed fills: \(unselectedFills)"
         )
     }
+
+    // MARK: - #353 無効のお手伝いは行に「無効」と添える
+
+    func testTaskSelectionRowLabelsInactiveTask() throws {
+        let inactive = HelpTask(id: UUID(), name: "お風呂掃除", isActive: false)
+        let row = TaskSelectionRow(task: inactive, isSelected: true, onSelect: {})
+
+        XCTAssertNoThrow(try row.inspect().find(text: "無効", locale: Locale(identifier: "ja")))
+        XCTAssertThrowsError(try row.inspect().find(text: "お手伝いタスク", locale: Locale(identifier: "ja")))
+        // キーと ja の値が同じなので、英語でも翻訳されることを確かめる (Text(verbatim:) への退行を検出)
+        XCTAssertNoThrow(try row.inspect().find(text: "Inactive", locale: Locale(identifier: "en")))
+    }
+
+    func testTaskSelectionRowKeepsCaptionForActiveTask() throws {
+        let active = HelpTask(id: UUID(), name: "食器を出す", isActive: true)
+        let row = TaskSelectionRow(task: active, isSelected: false, onSelect: {})
+
+        XCTAssertNoThrow(try row.inspect().find(text: "お手伝いタスク", locale: Locale(identifier: "ja")))
+        XCTAssertThrowsError(try row.inspect().find(text: "無効", locale: Locale(identifier: "ja")))
+    }
 }

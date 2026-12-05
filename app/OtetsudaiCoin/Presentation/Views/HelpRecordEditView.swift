@@ -169,7 +169,8 @@ struct TaskSelectionRow: View {
                         .foregroundColor(.primary)
                         .lineLimit(1)
                     
-                    Text("お手伝いタスク")
+                    // #353: 無効のお手伝い (記録のお手伝いだけ一覧に出る) には「無効」と添える
+                    Text(task.isActive ? "お手伝いタスク" : "無効")
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .lineLimit(2)
