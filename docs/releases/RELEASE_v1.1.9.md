@@ -1,6 +1,6 @@
 # v1.1.9 リリース手順書
 
-ステータス: **in-progress** (2026-12-06 に手順書を作成。提出するビルドは、#358 の merge commit `6586512` から Xcode Cloud が作るものを dry-run で確かめてから決める)
+ステータス: **in-progress** (2026-12-06 に手順書を作成し、同じ日に dry-run。提出するビルドは **build 162** (#358 の merge commit `6586512` から Xcode Cloud が作ったもの)。ASC への書き込みは人の一括 OK 待ち)
 
 このドキュメントは v1.1.9 を App Store Connect (ASC) へ提出するための手順書です。ASC への入力は `asc-submission-prep` skill (Chrome 経路) で行い、「審査へ提出」は人が押すか、人のチャットでの依頼を受けて Claude が押します。
 
@@ -9,7 +9,7 @@
 - ASC で公開中: **1.1.8** (2026-12-03 公開、JP / US)。2026-12-06 に `scripts/release-status.sh` で実測。前回公開から 3 日
 - 基準タグ: `v1.1.8` (最新タグと一致。GitHub Release もあり)
 - Marketing Version: **1.1.9** (承認済み 1.1.8 の train を閉じるため #355 で bump 済み。pbxproj 6 箇所)
-- Build Number: pbxproj は **160** (Xcode Cloud の採番の下限)。提出するのは **build {未定}** (Xcode Cloud、`6586512` から。2026-12-06 の時点で TestFlight の 1.1.9 は build 160・161 だけで、どちらも #357・#358 より前)
+- Build Number: pbxproj は **160** (Xcode Cloud の採番の下限)。提出するのは **build 162** (Xcode Cloud、`6586512` から。Xcode 27.2 (27B52)。TestFlight の 1.1.9 は build 160〜162 で、160・161 は #357・#358 より前)
 - ASC Age Rating で「広告」=「はい」(#86、AdMob 統合済みのため必須)
 - 今回のテーマ: 記録の日付と記録の編集の不具合 3 件 (#346・#353・#354)。steering の「利用者に見えるテーマが 1 つ merge されたら出す」(2026-11-29) に沿う
 
@@ -37,7 +37,7 @@ docs・skill だけの変更 (#344・#345・#347・#348・#355 の bump・#356) 
 | 差分表の一括 OK | 人 | 表に無い書き込みはしない |
 | バージョン `1.1.9` の作成 | Claude (OK 後) | 作成したバージョンは消せない |
 | What's New (ja / en) の入力 | Claude (OK 後) | § 2 の文面 |
-| ビルドの紐付け | Claude (OK 後) | バージョン 1.1.9・build {未定} |
+| ビルドの紐付け | Claude (OK 後) | バージョン 1.1.9・build 162 |
 | App Privacy・輸出コンプライアンス・年齢制限の確認 | **人** | 申告なので Claude は回答しない |
 | **§ 3 の空欄が 0 件であることを確かめる** | Claude | 下のコマンドが `ok: ... (§ 3 の空欄 0 件 ...)` と出す。`warn:` で空欄が出たら「審査へ提出」に進まず、その項目を人に見せる (#290) |
 | 「審査用に追加」→「審査へ提出」 | **人** (チャットでの依頼があれば Claude) | |
@@ -60,16 +60,20 @@ docs・skill だけの変更 (#344・#345・#347・#348・#355 の bump・#356) 
 
 > 新バージョンを作るとプロモーションテキストが ja / en とも空になることがある (v1.1.5・v1.1.6 で発生)。dry-run で空なら前の版の値を入れ直す。
 
-### 1.3 dry-run の結果 ({日付}、書き込み 0 件)
+### 1.3 dry-run と書き込みの結果 (2026-12-06)
 
-| 項目 | ロケール | ASC 現在値 | リポ値 | 分類 | 入力元 |
+dry-run (書き込み 0 件) の差分表。書き込みは人の一括 OK の後に行い、右端の列に読み戻しを足す。
+
+| 項目 | ロケール | dry-run 時の ASC | 書く値 | 分類 | 書き込み後の読み戻し |
 | --- | --- | --- | --- | --- | --- |
-| バージョン | - | | 1.1.9 | create-version | pbxproj `MARKETING_VERSION` |
-| ビルド | - | | build {未定} | update | TestFlight / Xcode Cloud |
-| What's New | ja / en | | § 2.1 / § 2.3 | update | この手順書 |
-| 審査ノート | - | | § 2.2 | update | この手順書 |
-| プロモーションテキスト | ja / en | | 前の版の値 | 空なら update | 前の版の ASC 値 |
-| 年齢制限「広告」 | - | | はい | バージョン作成後に再確認 | #86 |
+| バージョン | - | 1.1.8 (配信準備完了) のみ | 1.1.9 | create-version | |
+| ビルド | - | - | build 162 (1.1.9、`6586512`、Xcode 27.2、提出準備完了、期限切れまで 90 日) | update | |
+| What's New | ja / en | 1.1.8 の文 (ja 238 字) | § 2.1 / § 2.3 | update | |
+| 審査ノート | - | 1.1.8 の文 (677 字) | § 2.2 | update | |
+| プロモーションテキスト | ja / en | 1.1.8 は ja 56 字。作成後に読む | 空なら前の版の値 | 作成後に判断 | |
+| 連絡先 | - | 1.1.8 は名・姓・電話・メールとも入っている。作成後に読む | - | 作成後に判断 | |
+| 年齢制限「広告」 | - | 7 ステップとも未回答 0 件・`advertising=true` (編集中のバージョンが無いので「表示」で開き、キャンセルで閉じた) | - | unchanged (作成後に再確認) | |
+| App プライバシー | - | エラー表示なし。プライバシーポリシー URL あり | - | unchanged | |
 
 ## 2. 文言ドラフト
 
@@ -128,27 +132,27 @@ Thank you for using Otetsudai Coin!
   - 担当: Claude
   - 取り方: `/bin/bash scripts/release-status.sh` と `grep -c 'MARKETING_VERSION = 1.1.9;' app/OtetsudaiCoin.xcodeproj/project.pbxproj`
   - 証拠: 2026-12-06、`release-status.sh` が「公開中: 1.1.8 (JP 2026-12-03 / US 1.1.8 2026-12-03)」「最新タグ: v1.1.8 (一致)」。`grep -c` は 6
-- [ ] `CURRENT_PROJECT_VERSION` が TestFlight の最新ビルド以上 ← ITMS-90478 対策
+- [x] `CURRENT_PROJECT_VERSION` が TestFlight の最新ビルド以上 ← ITMS-90478 対策
   - 担当: Claude
   - 取り方: pbxproj の値と、TestFlight (ASC) の最新ビルド番号を並べる。Xcode Cloud が採番するので pbxproj は下限
-  - 証拠:
+  - 証拠: 2026-12-06。pbxproj は 6 箇所とも `160`、TestFlight の 1.1.9 は build 160〜162 (最新 162、すべて提出準備完了)。Xcode Cloud が pbxproj の 160 を下限に採番しており、162 のアップロードは ITMS-90478 なしで通った
 - [x] `release-version-bump-check.yml` が green
   - 担当: Claude
   - 取り方: bump PR の `gh pr checks 355` で `Verify version bump` が pass。短時間の pass は skip のことがあるので、`gh run view {run id} --log | grep -E 'HEAD :|BASE :|check passed'` で比較の行まで写す
   - 証拠: run `47264151817` (2026-12-04) のログ「HEAD : MARKETING_VERSION=1.1.9 CURRENT_PROJECT_VERSION=160」「BASE : MARKETING_VERSION=1.1.7 CURRENT_PROJECT_VERSION=141」「Version bump check passed」。BASE が 1.1.7 なのは、その時点で v1.1.8 のタグがまだ無かったため (タグは #355 の merge 後に push)
-- [ ] ビルド元の commit でユニットテストが green
+- [x] ビルド元の commit でユニットテストが green
   - 担当: Claude (この workflow はユニットテストを流さないので、ローカルで流す)
   - 取り方: 提出する build のビルド元 commit で `xcodebuild test ... > "$LOG" 2>&1; grep -E -A6 '\*\* TEST|Failing tests:' "$LOG"` (skill `running-xcodebuild-tests-and-date-fixtures` の形)
-  - 証拠:
-- [ ] ja / en 両方のロケールで起動する
+  - 証拠: 2026-12-06 08:50〜08:51。main `6586512` (build 162 のビルド元。08:49:54 の merge の直後) で `-only-testing:OtetsudaiCoinTests`、iPhone 17 Pro (iOS 26.0) Simulator。`** TEST SUCCEEDED **`、xcresult の summary で 691 件 passed・0 件 failed (677 件 + #357 の 9 件 + #358 の 5 件)。手元の Xcode 26.6 で流したもので、build 162 を作った Xcode 27.2 とは別。この後の `aca0af6` (#359) まで `app/` の差分は 0 行
+- [x] ja / en 両方のロケールで起動する
   - 担当: Claude (Simulator。`ios-simulator-locale-testing` skill で `-AppleLanguages` を起動ごとに切り替える)
   - 取り方: ビルド元 commit を ja / en で起動し、各ロケールで最初に見えた画面のスクショを Read で目視する。証拠には日付・端末・commit と、各ロケールで見えた文言を書く (例「ja: ホームに『おてつだいコイン』／en: ホームに『Otetsudai Coin』」)
-  - 証拠:
+  - 証拠: 2026-12-06 09:12〜09:21。`6586512` を Xcode 27.2 (`/Applications/Xcode-27.2.app` を `DEVELOPER_DIR` で指定) の Release 構成で Simulator 向けにビルドし (`DTSDKName` = `iphonesimulator27.2`、版 1.1.9)、iPhone 17 (iOS 27.2) と iPad Pro 13-inch (M5) (iOS 27.2) に入れて ja / en で起動。初回起動なのでチュートリアルが出る。iPhone ja「おてつだいコイン へようこそ！」「次へ」「チュートリアルをスキップ」／en「Welcome to OtetsudaiCoin!」「Next」「Skip Tutorial」。iPad も ja / en で同じ文言。12 秒後の `launchctl list` で 4 回とも PID あり、`DiagnosticReports` にクラッシュレポートなし。fault ログは AVAudioSession の Hang Risk (既知の #351) と Simulator の UID・WebKit の起動時間だけ。iPad ja の 1 回目は Simulator の起動直後でホーム画面のまま撮れたので、起動し直して撮った。提出する build 162 そのもの (TestFlight) は起動していない
 
 ### App Store Connect
 
 - [ ] `asc-submission-prep` の dry-run 差分表を確認し、一括 OK (人)
-- [ ] バージョン `1.1.9` を作成、ビルドを紐付け (build {未定})
+- [ ] バージョン `1.1.9` を作成、ビルドを紐付け (build 162)
 - [ ] 審査ノート (§ 2.2) を入力し、再読み込みして全文一致を確認
 - [ ] プロモーションテキストが空なら前の版の値を入れ直し、再読み込みして全文一致を確認
 - [ ] What's New (ja § 2.1 / en § 2.3) を入力し、再読み込みして全文一致を確認 (「無効な文字」エラーなし)
