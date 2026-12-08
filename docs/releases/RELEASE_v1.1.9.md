@@ -1,6 +1,6 @@
 # v1.1.9 リリース手順書
 
-ステータス: **validating** (2026-12-06 に手順書を作成し、同じ日に dry-run と ASC への書き込みを終え、12:38 に **build 162** (#358 の merge commit `6586512` から Xcode Cloud が作ったもの) で審査へ提出した。審査の結果待ち。承認されたら § 4)
+ステータス: **done** (2026-12-06 12:38 に **build 162** (#358 の merge commit `6586512` から Xcode Cloud が作ったもの) で審査へ提出し、2026-12-07 04:47 JST に公開 (JP / US)。§ 4 は 2026-12-08 に実施。振り返り § 5 は未記入)
 
 このドキュメントは v1.1.9 を App Store Connect (ASC) へ提出するための手順書です。ASC への入力は `asc-submission-prep` skill (Chrome 経路) で行い、「審査へ提出」は人が押すか、人のチャットでの依頼を受けて Claude が押します。
 
@@ -167,11 +167,11 @@ Thank you for using Otetsudai Coin!
 
 次の 2 つは **bump PR の merge → タグの push** の順で行う (v1.1.5 手順書 § 4 / PR #273)。
 
-- [ ] **承認されたら**、次の version への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235)
-- [ ] bump PR の merge 後すぐ `git tag -a v1.1.9 -m "v1.1.9" {ビルド元 commit} && git push origin v1.1.9` (承認前にタグを打たない)
-- [ ] 公開後に `scripts/release-status.sh` で 1.1.9 を実測する
-- [ ] GitHub Release を作成 (§ 2.1 / § 2.3)
-- [ ] #346・#353・#354 を、公開を確かめた根拠を書いて close する (どれも `Refs` で merge し validating にしている)
+- [x] **承認されたら**、次の version への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235) ※ 2026-12-08、PR #362 (1.1.10 / build 163) を 00:04Z に merge (`77111c6`)。CI の `Verify version bump` は `HEAD : MARKETING_VERSION=1.1.10 CURRENT_PROJECT_VERSION=163` / `BASE : MARKETING_VERSION=1.1.8 CURRENT_PROJECT_VERSION=154` / `Version bump check passed` (BASE が 1.1.8 なのは、その時点で v1.1.9 のタグがまだ無かったため)。公開 (2026-12-06 19:47Z) から約 28 時間。その間に main へ merge した PR は 0 件。2026-12-07 02:36Z の Published Version Check (schedule) が「MARKETING_VERSION 1.1.9 が App Store で公開中の 1.1.9 より高くありません」で失敗して検出していた (#306)。build 163 は「`app/` の最後の変更が build 162 のビルド元 `6586512`」からの下限で、ASC の画面では確かめていない
+- [x] bump PR の merge 後すぐ `git tag -a v1.1.9 -m "v1.1.9" 6586512 && git push origin v1.1.9` (`6586512` = build 162 のビルド元) (承認前にタグを打たない) ※ 2026-12-08、push 済み。`git rev-parse v1.1.9^{commit}` = `6586512`
+- [x] 公開後に `scripts/release-status.sh` で 1.1.9 を実測する ※ 2026-12-08、公開中 1.1.9 (JP / US とも 2026-12-07)。タグ v1.1.9 と一致、GitHub Release あり、判定 ok。未出荷の feat / fix は 0 件
+- [x] GitHub Release を作成 (§ 2.1 / § 2.3) ※ 2026-12-08、https://github.com/es0612/OtetsudaiCoin/releases/tag/v1.1.9 。本文は § 2.1 / § 2.3 のコードブロックの中身と「App Store build 162 (source: 6586512)」
+- [x] #346・#353・#354 を、公開を確かめた根拠を書いて close する (どれも `Refs` で merge し validating にしている) ※ 2026-12-08、3 件とも App Store の lookup (公開中 1.1.9) を根拠に書いて close
 - [ ] `release-retrospective` skill で振り返り
 
 ## 5. 振り返り (Retrospective)
