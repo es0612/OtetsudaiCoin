@@ -9,6 +9,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // 最初の広告リクエストより前に、内容の上限と子ども向けの扱いを設定する (#302)
+        AdRequestPolicy.apply(to: MobileAds.shared.requestConfiguration)
         MobileAds.shared.start(completionHandler: nil)
         return true
     }
