@@ -33,6 +33,32 @@ final class PersistenceControllerTests: XCTestCase {
         )
     }
 
+    // MARK: - 保存に失敗した変更を残さない (#364)
+
+    func test_saveContext_afterFailedSave_nextValidSaveSucceeds() throws {
+        // 失敗した変更が viewContext に残ると、以後の保存も同じ検証エラーで失敗し続ける。
+        // 記録・支払い・子どもの変更は同じ viewContext を保存するので、1 回の失敗が全部を止める
+        let controller = PersistenceController(inMemory: true)
+        let context = controller.container.viewContext
+
+        // 必須の関連 (child / helpTask) が無い記録は、保存時の検証で失敗する
+        let invalid = CDHelpRecord(context: context)
+        invalid.id = UUID()
+        invalid.recordedAt = Date()
+        XCTAssertThrowsError(try controller.saveContext())
+
+        // その直後の正しい保存は通る
+        let child = CDChild(context: context)
+        child.id = UUID()
+        child.name = "太郎"
+        child.themeColor = "#FF5733"
+        XCTAssertNoThrow(try controller.saveContext())
+
+        let saved = try context.fetch(CDChild.fetchRequest())
+        XCTAssertEqual(saved.map(\.name), ["太郎"])
+        XCTAssertFalse(context.hasChanges)
+    }
+
     // MARK: - --in-memory-store (#280)
     // 検証撮影で「記録する」を押しても、Simulator に残る永続ストアを汚さないためのフラグ。
     // フラグ → /dev/null の配線は撮影 (VerificationScreenshotUITests) で確かめる

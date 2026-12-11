@@ -1,4 +1,6 @@
 import XCTest
+import Observation
+import os
 @testable import OtetsudaiCoin
 
 final class RecordViewModelTests: XCTestCase {
@@ -330,6 +332,96 @@ final class RecordViewModelTests: XCTestCase {
     }
     */
 
+    // MARK: - #364 消した・無効にしたお手伝いを選んだままにしない
+
+    /// 子ども 1 人・お手伝い 2 件を読み込んだ状態にする
+    @MainActor
+    private func loadWithTwoTasks() async -> (dishes: HelpTask, bath: HelpTask) {
+        let dishes = HelpTask(id: UUID(), name: "お皿洗い", isActive: true, coinRate: 10)
+        let bath = HelpTask(id: UUID(), name: "お風呂を入れる", isActive: true, coinRate: 20)
+        mockChildRepository.children = [Child(id: UUID(), name: "太郎", themeColor: "#FF5733")]
+        mockHelpTaskRepository.tasks = [dishes, bath]
+        viewModel.loadData()
+        await waitUntil { !self.viewModel.isLoading }
+        return (dishes, bath)
+    }
+
+    @MainActor
+    func test_loadData_selectedTaskDeleted_clearsSelection() async {
+        let (dishes, bath) = await loadWithTwoTasks()
+        viewModel.selectTask(dishes)
+
+        mockHelpTaskRepository.tasks = [bath]   // 設定で「お皿洗い」を削除
+        viewModel.loadData()
+        await waitUntil { !self.viewModel.isLoading }
+
+        XCTAssertNil(viewModel.selectedTask)
+    }
+
+    @MainActor
+    func test_loadData_selectedTaskDeactivated_clearsSelection() async {
+        let (dishes, bath) = await loadWithTwoTasks()
+        viewModel.selectTask(dishes)
+
+        mockHelpTaskRepository.tasks = [dishes.deactivate(), bath]   // 設定で無効にした
+        viewModel.loadData()
+        await waitUntil { !self.viewModel.isLoading }
+
+        XCTAssertNil(viewModel.selectedTask)
+    }
+
+    @MainActor
+    func test_loadData_selectedTaskEdited_keepsSelectionWithNewValues() async {
+        let (dishes, bath) = await loadWithTwoTasks()
+        viewModel.selectTask(dishes)
+
+        // 設定で名前と単価を変えた。選んだままにし、バーと演出には新しい値を出す
+        let edited = HelpTask(id: dishes.id, name: "食器洗い", isActive: true, coinRate: 30)
+        mockHelpTaskRepository.tasks = [edited, bath]
+        viewModel.loadData()
+        await waitUntil { !self.viewModel.isLoading }
+
+        // HelpTask の == は id だけを比べるので、値は 1 つずつ確かめる
+        XCTAssertEqual(viewModel.selectedTask?.id, dishes.id)
+        XCTAssertEqual(viewModel.selectedTask?.name, "食器洗い")
+        XCTAssertEqual(viewModel.selectedTask?.coinRate, 30)
+    }
+
+    @MainActor
+    func test_loadData_selectedTaskEdited_notifiesObservers() async {
+        // 値が新しくなっても、画面 (下のバー) に変更が伝わらなければ古い名前・単価が出たままになる。
+        // HelpTask の == は id だけを比べ、@Observable は「等しい値」の代入を通知しない
+        let (dishes, bath) = await loadWithTwoTasks()
+        viewModel.selectTask(dishes)
+        mockHelpTaskRepository.tasks = [HelpTask(id: dishes.id, name: "食器洗い", isActive: true, coinRate: 30), bath]
+
+        let fired = OSAllocatedUnfairLock(initialState: false)
+        withObservationTracking {
+            _ = viewModel.selectedTask
+        } onChange: {
+            fired.withLock { $0 = true }
+        }
+        viewModel.loadData()
+        await waitUntil { !self.viewModel.isLoading }
+
+        XCTAssertTrue(fired.withLock { $0 }, "selectedTask の中身の変更が Observation で通知されていない")
+    }
+
+    @MainActor
+    func test_loadData_bulkSelectedTaskDeleted_keepsOnlyRemainingIds() async {
+        let (dishes, bath) = await loadWithTwoTasks()
+        viewModel.toggleBulkMode()
+        viewModel.toggleTaskSelection(dishes)
+        viewModel.toggleTaskSelection(bath)
+
+        mockHelpTaskRepository.tasks = [bath]   // 設定で「お皿洗い」を削除
+        viewModel.loadData()
+        await waitUntil { !self.viewModel.isLoading }
+
+        // カードが画面から消えたものは、選択にも残さない (残ると外せない)
+        XCTAssertEqual(viewModel.selectedTaskIds, [bath.id])
+    }
+
     // MARK: - #69 Bulk Record Tests
 
     @MainActor
@@ -385,6 +477,9 @@ final class RecordViewModelTests: XCTestCase {
         viewModel.availableChildren = [child]
         viewModel.selectedChild = child
         viewModel.availableTasks = [t1, t2, t3]
+        // 一部成功の後の読み直し (notify → loadData) は、一覧に無い選択を外す (#364)。
+        // 実アプリと同じく、リポジトリにも同じお手伝いを置く
+        mockHelpTaskRepository.tasks = [t1, t2, t3]
         viewModel.isBulkMode = true
         viewModel.selectedTaskIds = [t1.id, t2.id, t3.id]
         mockHelpRecordRepository.failingHelpTaskIds = [t2.id]
@@ -456,6 +551,7 @@ final class RecordViewModelTests: XCTestCase {
         viewModel.availableChildren = [child]
         viewModel.selectedChild = child
         viewModel.availableTasks = [t1, t2]
+        mockHelpTaskRepository.tasks = [t1, t2]   // 一部成功の後の読み直しに備える (#364)
         viewModel.isBulkMode = true
         viewModel.selectedTaskIds = [t1.id, t2.id]
         mockHelpRecordRepository.failingHelpTaskIds = [t1.id]
@@ -855,6 +951,8 @@ final class RecordViewModelTests: XCTestCase {
         viewModel.availableChildren = [child]
         viewModel.selectedChild = child
         viewModel.availableTasks = [t1, t2]
+        // 一部成功の後の読み直しで選択が外れないよう、リポジトリにも同じお手伝いを置く (#364)
+        mockHelpTaskRepository.tasks = [t1, t2]
         viewModel.isBulkMode = true
         viewModel.selectedTaskIds = [t1.id, t2.id]
         mockHelpRecordRepository.failingHelpTaskIds = [t2.id]

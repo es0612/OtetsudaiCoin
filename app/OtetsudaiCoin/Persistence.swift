@@ -142,6 +142,9 @@ struct PersistenceController {
                 try context.save()
             } catch {
                 Self.logger.error("コンテキストの保存に失敗しました: \(error.localizedDescription)")
+                // 失敗した変更を viewContext に残すと、以後の保存も同じ検証エラーで失敗し続ける (#364)。
+                // 各リポジトリは変更の直後に保存するので、ここで捨てるのは失敗した操作の変更だけ
+                context.rollback()
                 throw PersistenceError.contextSaveFailed(error)
             }
         }
