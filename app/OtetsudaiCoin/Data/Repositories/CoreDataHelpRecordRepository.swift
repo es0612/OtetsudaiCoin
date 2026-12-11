@@ -12,23 +12,35 @@ class CoreDataHelpRecordRepository: HelpRecordRepository {
     }
     
     func save(_ helpRecord: HelpRecord) async throws {
+        // 子ども・お手伝いは必須の関連。見つからないまま記録を context に入れると
+        // 保存が検証エラーになるので、入れる前に確かめる (#364)
+        let (cdChild, cdHelpTask) = try fetchChildAndTask(for: helpRecord)
+
         let cdHelpRecord = CDHelpRecord(context: context)
         cdHelpRecord.id = helpRecord.id
         cdHelpRecord.recordedAt = helpRecord.recordedAt
-        
+        cdHelpRecord.child = cdChild
+        cdHelpRecord.helpTask = cdHelpTask
+
+        try persistenceController.saveContext()
+    }
+
+    private func fetchChildAndTask(for helpRecord: HelpRecord) throws -> (CDChild, CDHelpTask) {
         let childRequest: NSFetchRequest<CDChild> = CDChild.fetchRequest()
         childRequest.predicate = NSPredicate(format: "id == %@", helpRecord.childId as CVarArg)
-        if let cdChild = try context.fetch(childRequest).first {
-            cdHelpRecord.child = cdChild
+        childRequest.fetchLimit = 1
+        guard let cdChild = try context.fetch(childRequest).first else {
+            throw HelpRecordRepositoryError.childNotFound
         }
-        
+
         let taskRequest: NSFetchRequest<CDHelpTask> = CDHelpTask.fetchRequest()
         taskRequest.predicate = NSPredicate(format: "id == %@", helpRecord.helpTaskId as CVarArg)
-        if let cdHelpTask = try context.fetch(taskRequest).first {
-            cdHelpRecord.helpTask = cdHelpTask
+        taskRequest.fetchLimit = 1
+        guard let cdHelpTask = try context.fetch(taskRequest).first else {
+            throw HelpRecordRepositoryError.helpTaskNotFound
         }
-        
-        try persistenceController.saveContext()
+
+        return (cdChild, cdHelpTask)
     }
     
     func findById(_ id: UUID) async throws -> HelpRecord? {
@@ -94,21 +106,13 @@ class CoreDataHelpRecordRepository: HelpRecordRepository {
         
         let results = try context.fetch(request)
         if let cdHelpRecord = results.first {
+            // 見つからないときは、日付だけが書き換わらないよう、何も変える前に止める (#364)
+            let (cdChild, cdHelpTask) = try fetchChildAndTask(for: helpRecord)
+
             cdHelpRecord.recordedAt = helpRecord.recordedAt
-            
-            // 子供とタスクの関連付けを更新
-            let childRequest: NSFetchRequest<CDChild> = CDChild.fetchRequest()
-            childRequest.predicate = NSPredicate(format: "id == %@", helpRecord.childId as CVarArg)
-            if let cdChild = try context.fetch(childRequest).first {
-                cdHelpRecord.child = cdChild
-            }
-            
-            let taskRequest: NSFetchRequest<CDHelpTask> = CDHelpTask.fetchRequest()
-            taskRequest.predicate = NSPredicate(format: "id == %@", helpRecord.helpTaskId as CVarArg)
-            if let cdHelpTask = try context.fetch(taskRequest).first {
-                cdHelpRecord.helpTask = cdHelpTask
-            }
-            
+            cdHelpRecord.child = cdChild
+            cdHelpRecord.helpTask = cdHelpTask
+
             try persistenceController.saveContext()
         }
     }

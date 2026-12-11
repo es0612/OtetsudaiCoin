@@ -153,6 +153,17 @@ class RecordViewModel: BaseViewModel {
                     selectedChild = children.first
                 }
 
+                // 選んだお手伝いも一覧に合わせ直す (#364)。ViewModel は使い回される (#152) ので、
+                // 設定で消した・無効にしたお手伝いが選ばれたまま残ると、そのまま記録できてしまう。
+                // 残っていれば新しい値 (名前・単価) に差し替え、選んだままにする
+                // HelpTask の == は id だけを比べ、@Observable は「等しい値」の代入を通知しない。
+                // 名前・単価の変更を下のバーに伝えるため、いったん nil にしてから入れ直す
+                if let selectedTask = selectedTask {
+                    self.selectedTask = nil
+                    self.selectedTask = tasks.first { $0.id == selectedTask.id }
+                }
+                selectedTaskIds.formIntersection(tasks.map(\.id))
+
                 setLoading(false)
                 loadExistingCountsForCurrentDateAndChild()
                 loadRecordedDaysForDisplayedMonth()   // ← 追加
