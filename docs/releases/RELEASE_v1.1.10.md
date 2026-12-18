@@ -139,14 +139,14 @@ Thank you for using Otetsudai Coin!
   - 担当: Claude (この workflow はユニットテストを流さないので、ローカルで流す)
   - 取り方: 提出する build のビルド元 commit (`6c38964`) で `xcodebuild test ... > "$LOG" 2>&1; grep -E -A6 '\*\* TEST|Failing tests:' "$LOG"` (skill `running-xcodebuild-tests-and-date-fixtures` の形)
   - 証拠:
-- [ ] ja / en 両方のロケールで起動する
+- [x] ja / en 両方のロケールで起動する
   - 担当: Claude (Simulator。`ios-simulator-locale-testing` skill で `-AppleLanguages` を起動ごとに切り替える)
   - 取り方: ビルド元 commit を ja / en で起動し、各ロケールで最初に見えた画面のスクショを Read で目視する。証拠には日付・端末・commit と、各ロケールで見えた文言を書く (例「ja: ホームに『おてつだいコイン』／en: ホームに『Otetsudai Coin』」)
-  - 証拠:
-- [ ] #364 の修正を Simulator の画面で確かめる (merge の時点で確かめたのはユニットテストまで)
+  - 証拠: 2026-12-18、iPhone 17 Pro / iOS 26.5 (Simulator)、`6c38964`、起動引数 `--uitesting --in-memory-store`。ja: ホームに「おてつだいコイン」「お子様を選択」、タブ「ホーム / 記録 / 設定」／en: ホームに「OtetsudaiCoin」「Select Child」、タブ「Home / Record / Settings」(子どもの名前はサンプルデータなので en でも日本語)。スクショ `docs/screenshots/verification/364-20261218/z364-4-launch-ja` / `-en` (gitignored)
+- [x] #364 の修正を Simulator の画面で確かめる (merge の時点で確かめたのはユニットテストまで)
   - 担当: Claude (Simulator。tab の切り替えと sheet の操作が要るので一時 UITest で行い、テストは commit しない)
   - 取り方: ビルド元 commit で、(1) 記録タブで子どもとお手伝いを選ぶ → 設定のタスク管理でそのお手伝いを削除 → 記録タブに戻ると選択が外れ、「記録する」が押せない。(2) 同じ手順で無効にした場合も外れる。(3) 名前・単価を変えた場合は、新しい値で選んだまま。各場面のスクショを Read で目視する
-  - 証拠:
+  - 証拠: 2026-12-18、iPhone 17 Pro / iOS 26.5 (Simulator)、`6c38964` (使い捨ての worktree・一時 UITest、commit しない)。3 場面とも記録タブで太郎と「お風呂を入れる」を選んでから開始 (バー「太郎さんの「お風呂を入れる」 10コイン」)。(1) 削除: 戻るとお手伝いの選択が外れ、バー「お手伝いする人とタスクを選んでください」、「記録する」は押せない。(2) 無効: 一覧に「お風呂を入れる 無効 10コイン」が残り、記録タブでは (1) と同じく選択が外れ押せない。(3) 名前・単価を「お風呂そうじ」・77 に変更: 選んだままバー「太郎さんの「お風呂そうじ」 77コイン」、「記録する」は押せる。UITest は xcresult の集計で 4 件 passed / failed 0 / skipped 0。スクショ 12 枚は `docs/screenshots/verification/364-20261218/` (gitignored)
 
 ### App Store Connect
 
