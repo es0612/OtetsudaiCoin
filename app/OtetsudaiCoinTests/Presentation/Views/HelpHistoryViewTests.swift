@@ -2,7 +2,7 @@ import XCTest
 @testable import OtetsudaiCoin
 
 /// HelpHistoryView の日付フォーマット helper (#155 コメント報告の i18n 漏れ) と
-/// 日付 grouping helper (#205) のテスト。記録時刻系は TimeStringFormatterTests へ移設 (#206)。
+/// 日付 grouping helper (#205) のテスト。
 ///
 /// - 日付 fixture は固定絶対日付 (2026-07-15 = 月中日) を使い、実行日非依存にする (#112/#114/#115 の flake 対策)。
 /// - locale は明示的に ja_JP / en_US を渡し、実行環境 locale に依存しない。
