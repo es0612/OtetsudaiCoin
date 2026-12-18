@@ -355,11 +355,10 @@ struct HelpRecordRow: View {
                     .font(.headline)
                     .lineLimit(1)
                 
+                // #333: 記録の時刻は出さない。記録画面からの記録はその日の 12:00 で保存され、
+                // 編集画面も日付だけ (#346) なので、時刻はいつも「12:00」になり意味がない。
+                // 日付は日ごとの見出し (dayKey) が出している。
                 HStack(spacing: 8) {
-                    Text(TimeStringFormatter.timeString(from: record.helpRecord.recordedAt, locale: Locale.current))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
                     Spacer()
                     
                     HStack(spacing: 4) {
