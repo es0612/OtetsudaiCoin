@@ -1,6 +1,6 @@
 # v1.1.10 リリース手順書
 
-ステータス: **審査待ち** (2026-12-18 22:42 JST ごろに **build 165** (`6c38964` から Xcode Cloud が作ったもの) で審査へ提出。§ 4 は承認後)
+ステータス: **公開済み** (2026-12-18 22:42 JST ごろに **build 165** (`6c38964` から Xcode Cloud が作ったもの) で審査へ提出し、2026-12-19 05:52 JST に公開 (iTunes Lookup の US。JP は 2026-12-19 12:26 JST の時点で 1.1.9 表示)。§ 4 は GitHub Release と振り返りが残り)
 
 このドキュメントは v1.1.10 を App Store Connect (ASC) へ提出するための手順書です。ASC への入力は `asc-submission-prep` skill (Chrome 経路) で行い、「審査へ提出」は人が押すか、人のチャットでの依頼を受けて Claude が押します。
 
@@ -172,11 +172,11 @@ Thank you for using Otetsudai Coin!
 
 次の 2 つは **bump PR の merge → タグの push** の順で行う (v1.1.5 手順書 § 4 / PR #273)。
 
-- [ ] **承認されたら**、次の version (1.1.11) への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235)
-- [ ] bump PR の merge 後すぐ `git tag -a v1.1.10 -m "v1.1.10" 6c38964 && git push origin v1.1.10` (承認前にタグを打たない)
-- [ ] 公開後に `scripts/release-status.sh` で 1.1.10 を実測する
+- [x] **承認されたら**、次の version (1.1.11) への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235) — PR #374 (1.1.11 / build 166) を 2026-12-19 08:00 JST に merge (`5283f87`)。Unit Tests・Verify version bump とも pass
+- [x] bump PR の merge 後すぐ `git tag -a v1.1.10 -m "v1.1.10" 6c38964 && git push origin v1.1.10` (承認前にタグを打たない) — 2026-12-19 08:25 JST に Mac から push。`refs/tags/v1.1.10^{}` = `6c38964`。クラウドのセッションからはタグの push が拒否された
+- [x] 公開後に `scripts/release-status.sh` で 1.1.10 を実測する — 2026-12-19 12:26 JST、iTunes Lookup の US が 1.1.10 (2026-12-18T20:52:48Z)、JP はまだ 1.1.9
 - [ ] GitHub Release を作成 (§ 2.1 / § 2.3)
-- [ ] #364 を、公開を確かめてから close
+- [x] #364 を、公開を確かめてから close — 2026-12-19 に close
 - [ ] #302 は、AdMob の fill rate と表示回数を公開の前後で比べてから close (比べ方は #302 の 2026-12-11 のコメント)
 - [ ] `release-retrospective` skill で振り返り
 
