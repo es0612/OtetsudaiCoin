@@ -122,6 +122,15 @@ class RecordViewModel: BaseViewModel {
         )
     }
     
+    /// id だけでなく、画面に出す項目まで同じかを比べる (#366)
+    nonisolated static func hasSameContents(_ lhs: [HelpTask], _ rhs: [HelpTask]) -> Bool {
+        guard lhs.count == rhs.count else { return false }
+        return zip(lhs, rhs).allSatisfy { left, right in
+            left.id == right.id && left.name == right.name && left.isActive == right.isActive
+                && left.coinRate == right.coinRate && left.sortOrder == right.sortOrder && left.icon == right.icon
+        }
+    }
+
     @MainActor
     func loadData() {
         // 実行中のタスクをキャンセル
@@ -138,6 +147,12 @@ class RecordViewModel: BaseViewModel {
                 guard !Task.isCancelled else { return }
                 
                 availableChildren = children
+                // HelpTask の == は id だけを比べ、@Observable は「等しい値」の代入を通知しない (#366)。
+                // 設定で単価・名前・アイコンだけを変えたときも一覧 (カードの単価・一括の合計) に伝わるよう、
+                // id が同じで中身が違うときは、いったん空にしてから入れ直す
+                if availableTasks == tasks && !Self.hasSameContents(availableTasks, tasks) {
+                    availableTasks = []
+                }
                 availableTasks = tasks
                 
                 // 選択された子供が利用可能な子供リストに含まれているかチェック

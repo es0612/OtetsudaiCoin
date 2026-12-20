@@ -408,6 +408,49 @@ final class RecordViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func test_loadData_taskRateEdited_updatesAvailableTasksValues() async {
+        let (dishes, bath) = await loadWithTwoTasks()
+
+        // 設定で単価だけを変えた (#366)。一覧のカードにも新しい単価を出す
+        mockHelpTaskRepository.tasks = [HelpTask(id: dishes.id, name: dishes.name, isActive: true, coinRate: 30), bath]
+        viewModel.loadData()
+        await waitUntil { !self.viewModel.isLoading }
+
+        XCTAssertEqual(viewModel.availableTasks.map(\.coinRate), [30, bath.coinRate])
+    }
+
+    @MainActor
+    func test_loadData_taskRateEdited_notifiesAvailableTasksObservers() async {
+        // 選んでいないお手伝いの単価だけを変えても、一覧の変更が画面に伝わること (#366)。
+        // HelpTask の == は id だけを比べ、@Observable は「等しい値」の代入を通知しない
+        let (dishes, bath) = await loadWithTwoTasks()
+        mockHelpTaskRepository.tasks = [HelpTask(id: dishes.id, name: dishes.name, isActive: true, coinRate: 30), bath]
+
+        let fired = OSAllocatedUnfairLock(initialState: false)
+        withObservationTracking {
+            _ = viewModel.availableTasks
+        } onChange: {
+            fired.withLock { $0 = true }
+        }
+        viewModel.loadData()
+        await waitUntil { !self.viewModel.isLoading }
+
+        XCTAssertTrue(fired.withLock { $0 }, "availableTasks の中身の変更が Observation で通知されていない")
+    }
+
+    @MainActor
+    func test_hasSameContents_comparesEveryShownField() {
+        let id = UUID()
+        let base = HelpTask(id: id, name: "お皿洗い", isActive: true, coinRate: 10, sortOrder: 0, icon: "🍽️")
+        XCTAssertTrue(RecordViewModel.hasSameContents([base], [base]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], [HelpTask(id: id, name: "食器洗い", isActive: true, coinRate: 10, sortOrder: 0, icon: "🍽️")]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], [HelpTask(id: id, name: "お皿洗い", isActive: true, coinRate: 30, sortOrder: 0, icon: "🍽️")]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], [HelpTask(id: id, name: "お皿洗い", isActive: true, coinRate: 10, sortOrder: 1, icon: "🍽️")]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], [HelpTask(id: id, name: "お皿洗い", isActive: true, coinRate: 10, sortOrder: 0, icon: "🛁")]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], []))
+    }
+
+    @MainActor
     func test_loadData_bulkSelectedTaskDeleted_keepsOnlyRemainingIds() async {
         let (dishes, bath) = await loadWithTwoTasks()
         viewModel.toggleBulkMode()
