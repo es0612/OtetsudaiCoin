@@ -439,6 +439,18 @@ final class RecordViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func test_hasSameContents_comparesEveryShownField() {
+        let id = UUID()
+        let base = HelpTask(id: id, name: "お皿洗い", isActive: true, coinRate: 10, sortOrder: 0, icon: "🍽️")
+        XCTAssertTrue(RecordViewModel.hasSameContents([base], [base]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], [HelpTask(id: id, name: "食器洗い", isActive: true, coinRate: 10, sortOrder: 0, icon: "🍽️")]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], [HelpTask(id: id, name: "お皿洗い", isActive: true, coinRate: 30, sortOrder: 0, icon: "🍽️")]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], [HelpTask(id: id, name: "お皿洗い", isActive: true, coinRate: 10, sortOrder: 1, icon: "🍽️")]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], [HelpTask(id: id, name: "お皿洗い", isActive: true, coinRate: 10, sortOrder: 0, icon: "🛁")]))
+        XCTAssertFalse(RecordViewModel.hasSameContents([base], []))
+    }
+
+    @MainActor
     func test_loadData_bulkSelectedTaskDeleted_keepsOnlyRemainingIds() async {
         let (dishes, bath) = await loadWithTwoTasks()
         viewModel.toggleBulkMode()
