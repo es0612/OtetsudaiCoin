@@ -1,0 +1,96 @@
+name: Red Check
+
+# 「直す前はテストが落ちる」ことを確かめる専用の実行（手動だけ）。
+# 指定したテストが実際に落ちたら成功、通ってしまったら失敗にする。
+# Unit Tests で確かめると run が失敗になり、本物の失敗とまぎれるメールが届くため分けた（2026-12-22）。
+# ビルドが通らない・テストが走らない・Mac を借りられないときは「落ちた」と数えず、失敗のままにする。
+# これはマージの条件ではない。緑でも「テストが通った」という意味ではない。
+#
+# 使い方: 落ちるはずのコミットを、PR をまだ開いていないブランチに push してから
+#   gh api -X POST repos/es0612/OtetsudaiCoin/actions/workflows/red-check.yml/dispatches \
+#     -f ref=<ブランチ> -f 'inputs[expect]=RecordViewModelTests/test_foo'
+# PR を開いた後のブランチに push すると Unit Tests も走って失敗になるので、確認用の別ブランチを使う。
+
+on:
+  workflow_dispatch:
+    inputs:
+      expect:
+        description: "落ちるはずのテスト（カンマ区切り。例: RecordViewModelTests/test_foo）"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: red-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  red-check:
+    # GitHub の Apple シリコンの Mac は混んで借りられず、始まる前に打ち切られることが多いので、Intel の Mac を使う（2026-12-23）
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    env:
+      EXPECT: ${{ inputs.expect }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # 同名シミュレータが複数あると name= 指定は曖昧になるため UDID で指定する
+      - name: Pick iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime, items in sorted(devices.items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in items:
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit(0)
+          sys.exit("no iPhone simulator found")
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep "$UDID"
+
+      - name: Run tests (failure is expected)
+        working-directory: app
+        run: |
+          ONLY=()
+          IFS=',' read -ra NAMES <<<"$EXPECT"
+          for n in "${NAMES[@]}"; do
+            n="${n// /}"
+            [[ "$n" == */* ]] || { echo "::error::クラス名/テスト名 の形で書いてください: $n"; exit 1; }
+            ONLY+=("-only-testing:OtetsudaiCoinTests/${n%%/*}")
+          done
+          set +e
+          xcodebuild test \
+            -project OtetsudaiCoin.xcodeproj \
+            -scheme OtetsudaiCoin \
+            "${ONLY[@]}" \
+            -testLanguage ja -testRegion JP \
+            -parallel-testing-enabled NO \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath "$RUNNER_TEMP/RedCheck.xcresult" \
+            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/red.log" 2>&1
+          echo "xcodebuild exit=$?"
+          tail -n 60 "$RUNNER_TEMP/red.log"
+
+      - name: Judge
+        run: |
+          set -o pipefail; xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/RedCheck.xcresult" | python3 -I -c '
+          import json, os, sys
+          expect = [e.strip().removesuffix("()") for e in os.environ["EXPECT"].split(",") if e.strip()]
+          failed = {f["testIdentifierString"].removesuffix("()") for f in json.load(sys.stdin).get("testFailures", [])}
+          print("failed:", sorted(failed))
+          missing = [e for e in expect if e not in failed]
+          if not expect or missing:
+              sys.exit("落ちるはずのテストが落ちていません（通ったか、走っていません）: %s" % missing)
+          extra = sorted(failed - set(expect))
+          if extra:
+              print("::warning::指定していないテストも落ちています: %s" % extra)
+          print("OK: 指定したテストはすべて落ちました")
+          '
