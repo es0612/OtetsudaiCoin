@@ -15,7 +15,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 文書だけの PR では Mac を使わない（GitHub の Mac は混むと 15 分待っても借りられず、失敗扱いになる）。
+  # workflow ごと paths で止めると必須チェックが「待ち」のまま残るので、job を飛ばす形にする（飛ばした job は成功扱い）。
+  # PR 以外の起動と、変更ファイルを調べられなかったときは、テストを流す。
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      mac: ${{ steps.files.outputs.mac }}
+    steps:
+      - name: Look for changes other than docs
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          MAC=true
+          if [ -n "$PR" ]; then
+            FILES=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)') || FILES=""
+            echo "$FILES"
+            if [ -n "$FILES" ] && ! grep -qvE '^docs/|\.md$' <<<"$FILES" && ! grep -qE '\.swift$' <<<"$FILES"; then
+              MAC=false
+            fi
+          fi
+          echo "mac=$MAC" | tee -a "$GITHUB_OUTPUT"
+
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.mac != 'false' }}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
