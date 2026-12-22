@@ -102,6 +102,9 @@ struct RecordButtonBar: View {
     }
 
     var recordButtonDisabled: Bool {
+        // 読み直しが終わるまでは選択が古いことがある (設定で無効にしたお手伝いなど)。
+        // 保存中の二度押しで 2 件記録されるのも、ここで防ぐ (#366)
+        if viewModel.isLoading { return true }
         if viewModel.isBulkMode {
             return viewModel.selectedChild == nil || viewModel.selectedTaskIds.isEmpty
         } else {
