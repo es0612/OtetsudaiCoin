@@ -27,7 +27,8 @@ concurrency:
 
 jobs:
   red-check:
-    runs-on: macos-26
+    # GitHub の Apple シリコンの Mac は混んで借りられず、始まる前に打ち切られることが多いので、Intel の Mac を使う（2026-12-23）
+    runs-on: macos-26-intel
     timeout-minutes: 40
     env:
       EXPECT: ${{ inputs.expect }}
