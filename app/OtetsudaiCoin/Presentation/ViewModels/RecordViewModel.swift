@@ -286,13 +286,15 @@ class RecordViewModel: BaseViewModel {
 
         Task {
             var successIds: Set<UUID> = []
-            var failureIds: Set<UUID> = []
+            var failureIds: Set<UUID> = []       // もう一度押せば記録できるかもしれない失敗
+            var unavailableIds: Set<UUID> = []   // 消した・無効にしたお手伝い。押し直しても記録できない (#366)
+            var isChildMissing = false
             var totalCoins = 0
             let normalizedDate = Self.normalizeToNoon(recordedDate)
 
             for taskId in targetIds {
                 guard let task = tasksById[taskId] else {
-                    failureIds.insert(taskId)
+                    unavailableIds.insert(taskId)
                     continue
                 }
                 let helpRecord = HelpRecord(
@@ -305,6 +307,11 @@ class RecordViewModel: BaseViewModel {
                     try await helpRecordRepository.save(helpRecord)
                     successIds.insert(taskId)
                     totalCoins += task.coinRate
+                } catch HelpRecordRepositoryError.helpTaskNotFound {
+                    unavailableIds.insert(taskId)
+                } catch HelpRecordRepositoryError.childNotFound {
+                    isChildMissing = true
+                    failureIds.insert(taskId)
                 } catch {
                     failureIds.insert(taskId)
                 }
@@ -329,13 +336,29 @@ class RecordViewModel: BaseViewModel {
                 // 文字列補間で xcstrings の plural variations を利用 (String(format:) は variations を bypass)
                 setSuccess(String(localized: "\(successCount) 件記録しました！"))
             }
-            if !successIds.isEmpty && !failureIds.isEmpty {
-                let failureCount = failureIds.count
-                warningMessage = String(localized: "\(failureCount) 件失敗、もう一度タップしてください")
-            }
-            if successIds.isEmpty && !failureIds.isEmpty {
+            if !successIds.isEmpty {
+                var warnings: [String] = []
+                if !failureIds.isEmpty {
+                    let failureCount = failureIds.count
+                    warnings.append(String(localized: "\(failureCount) 件失敗、もう一度タップしてください"))
+                }
+                if !unavailableIds.isEmpty {
+                    let unavailableCount = unavailableIds.count
+                    warnings.append(String(localized: "\(unavailableCount) 件は今は使えないお手伝いのため、記録できませんでした"))
+                }
+                if !warnings.isEmpty {
+                    warningMessage = warnings.joined(separator: "\n")
+                }
+            } else {
                 playErrorFeedback()
-                setError(String(localized: "記録に失敗しました"))
+                // 選び直せば直る失敗は、1 件モード (recordHelp) と同じ文言で伝える (#366)
+                if isChildMissing {
+                    setUserFriendlyError(HelpRecordRepositoryError.childNotFound)
+                } else if failureIds.isEmpty {
+                    setUserFriendlyError(HelpRecordRepositoryError.helpTaskNotFound)
+                } else {
+                    setError(String(localized: "記録に失敗しました"))
+                }
             }
             setLoading(false)
         }

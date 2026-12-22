@@ -2897,6 +2897,28 @@
         }
       }
     },
+    "%lld 件は今は使えないお手伝いのため、記録できませんでした" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item wasn't recorded because that chore is no longer available"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items weren't recorded because those chores are no longer available"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "記録に失敗しました" : {
       "localizations" : {
         "en" : {
