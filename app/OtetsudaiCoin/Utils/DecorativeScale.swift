@@ -12,7 +12,7 @@ enum DecorativeScale {
     /// `@ScaledMetric` から得た生の倍率を 1.0〜maxFactor に clamp して base に掛ける。
     /// 下限 1.0 は「小さい文字設定でも今より縮めない」ため (RecordCalendarView の floor と同じ)。
     static func size(base: CGFloat, rawFactor: CGFloat) -> CGFloat {
-        base * min(max(rawFactor, 1), maxFactor)
+        base * min(rawFactor, maxFactor)
     }
 }
 
