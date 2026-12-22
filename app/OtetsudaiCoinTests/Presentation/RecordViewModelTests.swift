@@ -633,6 +633,103 @@ final class RecordViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorMessage)
     }
 
+    // MARK: - #366 一括モードで、保存前の確認に当たったときの文言
+
+    /// 一括モードで 2 件 (A・B) を選んだ状態を作る。リポジトリにも同じ 2 件を置く
+    /// (読み直しが選択を外したのか、一括の処理が外したのかを混同しないため)
+    @MainActor
+    private func selectTwoTasksInBulkMode() -> (a: HelpTask, b: HelpTask) {
+        let child = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
+        let a = HelpTask(id: UUID(), name: "A", isActive: true, coinRate: 10)
+        let b = HelpTask(id: UUID(), name: "B", isActive: true, coinRate: 20)
+        mockChildRepository.children = [child]
+        mockHelpTaskRepository.tasks = [a, b]
+        viewModel.availableChildren = [child]
+        viewModel.selectedChild = child
+        viewModel.availableTasks = [a, b]
+        viewModel.isBulkMode = true
+        viewModel.selectedTaskIds = [a.id, b.id]
+        return (a, b)
+    }
+
+    @MainActor
+    func test_recordBulkHelp_allTasksNotFound_asksToSelectAgain() async {
+        let (a, b) = selectTwoTasksInBulkMode()
+        mockHelpRecordRepository.saveErrorsByHelpTaskId = [
+            a.id: HelpRecordRepositoryError.helpTaskNotFound,
+            b.id: HelpRecordRepositoryError.helpTaskNotFound
+        ]
+
+        viewModel.recordBulkHelp()
+        await waitUntil(timeout: 2.0) { !self.viewModel.isLoading }
+
+        // 1 件モードと同じ文言で選び直しを促し、もう記録できないお手伝いは選択から外す
+        XCTAssertEqual(viewModel.errorMessage, HelpRecordRepositoryError.helpTaskNotFound.errorDescription)
+        XCTAssertTrue(viewModel.selectedTaskIds.isEmpty)
+    }
+
+    @MainActor
+    func test_recordBulkHelp_childNotFound_asksToSelectChild() async {
+        let (a, b) = selectTwoTasksInBulkMode()
+        mockHelpRecordRepository.saveErrorsByHelpTaskId = [
+            a.id: HelpRecordRepositoryError.childNotFound,
+            b.id: HelpRecordRepositoryError.childNotFound
+        ]
+
+        viewModel.recordBulkHelp()
+        await waitUntil(timeout: 2.0) { !self.viewModel.isLoading }
+
+        XCTAssertEqual(viewModel.errorMessage, HelpRecordRepositoryError.childNotFound.errorDescription)
+        XCTAssertEqual(viewModel.selectedTaskIds, [a.id, b.id], "お手伝いは選んだまま、子どもだけ選び直せる")
+    }
+
+    @MainActor
+    func test_recordBulkHelp_allFailedForMixedReasons_keepsOnlyRetryableSelected() async {
+        let (a, b) = selectTwoTasksInBulkMode()
+        mockHelpRecordRepository.saveErrorsByHelpTaskId = [a.id: HelpRecordRepositoryError.helpTaskNotFound]
+        mockHelpRecordRepository.failingHelpTaskIds = [b.id]
+
+        viewModel.recordBulkHelp()
+        await waitUntil(timeout: 2.0) { !self.viewModel.isLoading }
+
+        XCTAssertEqual(viewModel.errorMessage, String(localized: "記録に失敗しました"))
+        XCTAssertEqual(viewModel.selectedTaskIds, [b.id])
+    }
+
+    @MainActor
+    func test_recordBulkHelp_partialTaskNotFound_doesNotAskToRetry() async {
+        let (a, _) = selectTwoTasksInBulkMode()
+        mockHelpRecordRepository.saveErrorsByHelpTaskId = [a.id: HelpRecordRepositoryError.helpTaskNotFound]
+
+        viewModel.recordBulkHelp()
+        await waitUntil(timeout: 2.0) { !self.viewModel.isLoading }
+
+        // もう一度タップしても記録できないので、「もう一度」とは言わない
+        XCTAssertNotNil(viewModel.successMessage)
+        XCTAssertEqual(viewModel.warningMessage, String(localized: "\(1) 件は今は使えないお手伝いのため、記録できませんでした"))
+        XCTAssertTrue(viewModel.selectedTaskIds.isEmpty)
+    }
+
+    @MainActor
+    func test_recordBulkHelp_partialMixedFailures_showsBothReasons() async {
+        let (a, b) = selectTwoTasksInBulkMode()
+        let c = HelpTask(id: UUID(), name: "C", isActive: true, coinRate: 30)
+        mockHelpTaskRepository.tasks.append(c)
+        viewModel.availableTasks.append(c)
+        viewModel.selectedTaskIds.insert(c.id)
+        mockHelpRecordRepository.saveErrorsByHelpTaskId = [a.id: HelpRecordRepositoryError.helpTaskNotFound]
+        mockHelpRecordRepository.failingHelpTaskIds = [b.id]
+
+        viewModel.recordBulkHelp()
+        await waitUntil(timeout: 2.0) { !self.viewModel.isLoading }
+
+        let retry = String(localized: "\(1) 件失敗、もう一度タップしてください")
+        let unavailable = String(localized: "\(1) 件は今は使えないお手伝いのため、記録できませんでした")
+        XCTAssertEqual(viewModel.warningMessage, "\(retry)\n\(unavailable)")
+        XCTAssertEqual(viewModel.selectedTaskIds, [b.id])
+        XCTAssertEqual(viewModel.lastRecordedCoinValue, 30)
+    }
+
     // MARK: - #73 existingRecordCounts
 
     @MainActor

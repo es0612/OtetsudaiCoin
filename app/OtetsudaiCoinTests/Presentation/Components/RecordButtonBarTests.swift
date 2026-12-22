@@ -65,6 +65,33 @@ final class RecordButtonBarTests: XCTestCase {
         XCTAssertFalse(try button.isDisabled())
     }
 
+    /// 読み直し中・保存中は、選択がそろっていても押せない (#366)。
+    /// 設定で無効にしたお手伝いを、読み直しが終わる前に古い選択のまま記録できてしまうため.
+    func test_recordButtonBar_buttonIsDisabled_whileLoading() throws {
+        let task = HelpTask(id: UUID(), name: "お皿洗い", isActive: true, coinRate: 10)
+        viewModel.selectedChild = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
+        viewModel.selectedTask = task
+        viewModel.setLoading(true)
+        XCTAssertTrue(try RecordButtonBar(viewModel: viewModel).inspect().find(ViewType.Button.self).isDisabled())
+
+        viewModel.setLoading(false)
+        XCTAssertFalse(try RecordButtonBar(viewModel: viewModel).inspect().find(ViewType.Button.self).isDisabled())
+    }
+
+    /// 一括モードでも、読み直し中・保存中は押せない (#366).
+    func test_recordButtonDisabled_inBulkMode_whileLoading() {
+        let task = HelpTask(id: UUID(), name: "お皿洗い", isActive: true, coinRate: 10)
+        viewModel.availableTasks = [task]
+        viewModel.selectedChild = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
+        viewModel.isBulkMode = true
+        viewModel.selectedTaskIds = [task.id]
+        viewModel.setLoading(true)
+        XCTAssertTrue(RecordButtonBar(viewModel: viewModel).recordButtonDisabled)
+
+        viewModel.setLoading(false)
+        XCTAssertFalse(RecordButtonBar(viewModel: viewModel).recordButtonDisabled)
+    }
+
     // MARK: - Behavior (一括モード label の plural variations)
 
     /// 一括モード時に recordButtonLabel が "{n} 件をまとめて記録する" を返し、

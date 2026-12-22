@@ -151,11 +151,16 @@ class MockHelpRecordRepository: HelpRecordRepository {
     var shouldThrowError = false
     var errorToThrow = NSError(domain: "TestError", code: 1, userInfo: nil)
     var failingHelpTaskIds: Set<UUID> = []
+    /// お手伝いごとに投げるエラーを変えたいとき用 (#366)
+    var saveErrorsByHelpTaskId: [UUID: Error] = [:]
     var findCallCount = 0
 
     func save(_ record: HelpRecord) async throws {
         if shouldThrowError {
             throw errorToThrow
+        }
+        if let error = saveErrorsByHelpTaskId[record.helpTaskId] {
+            throw error
         }
         if failingHelpTaskIds.contains(record.helpTaskId) {
             throw errorToThrow
