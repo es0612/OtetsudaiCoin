@@ -10,6 +10,8 @@ import CoreData
 /// - in-memory ストアはマイグレーションしないので、一時ディレクトリの SQLite を使う。
 /// - v4 のモデルで書いたストアは、まず現行モデルと「非互換」であることを確かめる。
 ///   これが無いと「そもそもマイグレーションが起きていない」ケースでも green になる。
+/// - v6 では `CDHelpRecord` に記録した時の単価 (任意) を足した。v5 のストアも同じ方法で確かめ、
+///   移行しただけでは額が変わらないことも見る (#310)。
 @MainActor
 final class CoreDataModelMigrationTests: XCTestCase {
     private var tempDirectory: URL!
@@ -41,12 +43,16 @@ final class CoreDataModelMigrationTests: XCTestCase {
     /// コンパイル済みの v4 モデル (`OtetsudaiCoin.momd/OtetsudaiCoin 4.mom`) を読む。
     /// test host は app なので `Bundle(for:)` は app bundle を指す。
     private func loadV4Model() throws -> NSManagedObjectModel {
+        try loadModel(named: "OtetsudaiCoin 4")
+    }
+
+    private func loadModel(named name: String) throws -> NSManagedObjectModel {
         let momdURL = try XCTUnwrap(
             Bundle(for: CDAllowancePayment.self).url(forResource: "OtetsudaiCoin", withExtension: "momd"),
             "OtetsudaiCoin.momd が app bundle に見つからない"
         )
-        let v4URL = momdURL.appendingPathComponent("OtetsudaiCoin 4.mom")
-        return try XCTUnwrap(NSManagedObjectModel(contentsOf: v4URL), "OtetsudaiCoin 4.mom を読めない")
+        let modelURL = momdURL.appendingPathComponent("\(name).mom")
+        return try XCTUnwrap(NSManagedObjectModel(contentsOf: modelURL), "\(name).mom を読めない")
     }
 
     /// v4 モデルで SQLite ストアを作り、支払いを 1 件書いて閉じる。
@@ -129,5 +135,83 @@ final class CoreDataModelMigrationTests: XCTestCase {
         XCTAssertEqual(migrated.note, "6月分")
         XCTAssertEqual(migrated.bonusAmount, 0, "v4 に無かった属性は既定値 0 で読める")
         XCTAssertNil(migrated.bonusStampKey, "v4 に無かった属性は nil で読める")
+    }
+
+    // MARK: - v5 → 現行モデル (#310)
+
+    /// v5 モデルで SQLite ストアを作り、子ども・お手伝い・記録を 1 件ずつ書いて閉じる。
+    /// 素の `NSManagedObject` を使う理由は `writeV4Store` と同じ。
+    private func writeV5Store(childId: UUID, task: HelpTask, recordId: UUID) throws {
+        let model = try loadModel(named: "OtetsudaiCoin 5")
+        XCTAssertNil(
+            model.entitiesByName["CDHelpRecord"]?.attributesByName["coinRate"],
+            "v5 モデルの記録に coinRate があってはいけない（fixture が v5 でなくなっている）"
+        )
+
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+        let store = try coordinator.addPersistentStore(
+            ofType: NSSQLiteStoreType, configurationName: nil, at: storeURL, options: nil
+        )
+
+        let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+
+        let child = NSManagedObject(entity: try XCTUnwrap(model.entitiesByName["CDChild"]), insertInto: context)
+        child.setValue(childId, forKey: "id")
+        child.setValue("太郎", forKey: "name")
+        child.setValue("#FF5733", forKey: "themeColor")
+
+        let helpTask = NSManagedObject(entity: try XCTUnwrap(model.entitiesByName["CDHelpTask"]), insertInto: context)
+        helpTask.setValue(task.id, forKey: "id")
+        helpTask.setValue(task.name, forKey: "name")
+        helpTask.setValue(task.isActive, forKey: "isActive")
+        helpTask.setValue(Int32(task.coinRate), forKey: "coinRate")
+
+        let record = NSManagedObject(entity: try XCTUnwrap(model.entitiesByName["CDHelpRecord"]), insertInto: context)
+        record.setValue(recordId, forKey: "id")
+        record.setValue(fixedPaidAt(), forKey: "recordedAt")
+        record.setValue(child, forKey: "child")
+        record.setValue(helpTask, forKey: "helpTask")
+        try context.save()
+
+        try coordinator.remove(store)
+    }
+
+    func testV5StoreOpensUnderCurrentModelAndAmountStaysTheSame() async throws {
+        let childId = UUID()
+        let recordId = UUID()
+        let dishes = HelpTask(id: UUID(), name: "お皿洗い", isActive: true, coinRate: 20)
+        try writeV5Store(childId: childId, task: dishes, recordId: recordId)
+
+        let currentModel = try XCTUnwrap(NSPersistentContainer(name: "OtetsudaiCoin").managedObjectModel)
+        XCTAssertFalse(
+            currentModel.isConfiguration(withName: nil, compatibleWithStoreMetadata: try storeMetadata()),
+            "v5 ストアが現行モデルと互換 = 現行モデルが v5 のまま。マイグレーションが検証できていない"
+        )
+
+        let controller = PersistenceController(storeURLOverride: storeURL)
+        XCTAssertNil(controller.storeLoadError, "v5 ストアを現行モデルで開けない: \(String(describing: controller.storeLoadError))")
+
+        let context = controller.container.viewContext
+        let recordRepository = CoreDataHelpRecordRepository(context: context, persistenceController: controller)
+        let taskRepository = CoreDataHelpTaskRepository(context: context, persistenceController: controller)
+        let calculator = AllowanceCalculator()
+
+        // 移行しただけ: 単価は空のままで、額は今の単価の 20
+        let migrated = try await recordRepository.findAll()
+        XCTAssertEqual(migrated.map(\.id), [recordId])
+        XCTAssertEqual(migrated.first?.childId, childId)
+        XCTAssertEqual(migrated.first?.helpTaskId, dishes.id)
+        XCTAssertEqual(migrated.first?.recordedAt, fixedPaidAt())
+        XCTAssertNil(migrated.first?.coinRate)
+        let tasksBefore = try await taskRepository.findAll()
+        XCTAssertEqual(calculator.calculateMonthlyAllowance(records: migrated, tasks: tasksBefore), 20)
+
+        // 移行の後に単価を変えても、過去の額は 20 のまま
+        try await taskRepository.update(dishes.updateCoinRate(30))
+        let recordsAfter = try await recordRepository.findAll()
+        let tasksAfter = try await taskRepository.findAll()
+        XCTAssertEqual(tasksAfter.first?.coinRate, 30)
+        XCTAssertEqual(calculator.calculateMonthlyAllowance(records: recordsAfter, tasks: tasksAfter), 20)
     }
 }

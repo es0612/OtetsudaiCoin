@@ -238,7 +238,7 @@ class MonthlySummaryViewModel {
             return MonthSnapshot.TaskBreakdownItem(
                 name: task.displayName,
                 count: recs.count,
-                coinTotal: recs.count * task.coinRate
+                coinTotal: recs.reduce(0) { $0 + $1.earnedCoins(currentRate: task.coinRate) }
             )
         }
         .sorted { $0.count > $1.count }

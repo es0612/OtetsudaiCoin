@@ -19,6 +19,7 @@ class CoreDataHelpRecordRepository: HelpRecordRepository {
         let cdHelpRecord = CDHelpRecord(context: context)
         cdHelpRecord.id = helpRecord.id
         cdHelpRecord.recordedAt = helpRecord.recordedAt
+        cdHelpRecord.coinRate = helpRecord.coinRate.map { NSNumber(value: $0) }
         cdHelpRecord.child = cdChild
         cdHelpRecord.helpTask = cdHelpTask
 
@@ -110,6 +111,7 @@ class CoreDataHelpRecordRepository: HelpRecordRepository {
             let (cdChild, cdHelpTask) = try fetchChildAndTask(for: helpRecord)
 
             cdHelpRecord.recordedAt = helpRecord.recordedAt
+            cdHelpRecord.coinRate = helpRecord.coinRate.map { NSNumber(value: $0) }
             cdHelpRecord.child = cdChild
             cdHelpRecord.helpTask = cdHelpTask
 
@@ -127,6 +129,12 @@ extension CDHelpRecord {
             return nil
         }
         
-        return HelpRecord(id: id, childId: childId, helpTaskId: helpTaskId, recordedAt: recordedAt)
+        return HelpRecord(
+            id: id,
+            childId: childId,
+            helpTaskId: helpTaskId,
+            recordedAt: recordedAt,
+            coinRate: self.coinRate?.intValue
+        )
     }
 }

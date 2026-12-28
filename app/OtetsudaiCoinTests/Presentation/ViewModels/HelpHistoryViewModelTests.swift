@@ -77,6 +77,22 @@ final class HelpHistoryViewModelTests: XCTestCase {
         XCTAssertTrue(freshViewModel.helpRecords.isEmpty)
     }
     
+    // #310: 履歴の 1 行の額は、記録した時の単価。無ければ今の単価
+    func testEarnedCoinsUsesRecordRateThenCurrentRate() {
+        let child = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
+        let task = HelpTask(id: UUID(), name: "お皿洗い", isActive: true, coinRate: 20)
+        func row(coinRate: Int?) -> HelpRecordWithDetails {
+            HelpRecordWithDetails(
+                helpRecord: HelpRecord(id: UUID(), childId: child.id, helpTaskId: task.id, recordedAt: Date(), coinRate: coinRate),
+                child: child,
+                task: task
+            )
+        }
+
+        XCTAssertEqual(row(coinRate: 5).earnedCoins, 5)
+        XCTAssertEqual(row(coinRate: nil).earnedCoins, 20)
+    }
+
     @MainActor
     func testLoadHelpHistoryWithNoChild() {
         // Given: 子供が選択されていない状態

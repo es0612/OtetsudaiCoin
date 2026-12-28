@@ -316,4 +316,47 @@ final class HelpRecordEditViewModelTests: XCTestCase {
         XCTAssertEqual(vm.availableTasks.map(\.id), [active.id])
         XCTAssertFalse(vm.hasChanges)
     }
+
+    // MARK: - 記録した時の単価 (#310)
+
+    @MainActor
+    private func savedRecord(coinRate: Int?, selecting task: (HelpRecord) -> HelpTask) async -> HelpRecord? {
+        let record = HelpRecord(
+            id: UUID(), childId: child.id, helpTaskId: UUID(),
+            recordedAt: fixedDate(dayOffset: -1, hour: 12), coinRate: coinRate
+        )
+        mockHelpRecordRepository.records = [record]
+        let now = fixedDate(dayOffset: 0, hour: 10)
+        let vm = HelpRecordEditViewModel(
+            helpRecord: record,
+            child: child,
+            helpRecordRepository: mockHelpRecordRepository,
+            helpTaskRepository: mockHelpTaskRepository,
+            now: { now }
+        )
+        vm.selectedTask = task(record)
+        vm.recordedDate = fixedDate(dayOffset: -2, hour: 12)
+        vm.saveChanges()
+        await waitUntil { !vm.isLoading }
+        return mockHelpRecordRepository.records.first
+    }
+
+    @MainActor
+    func testSaveKeepsRecordRateWhenTaskIsNotChanged() async {
+        let saved = await savedRecord(coinRate: 10) { record in
+            HelpTask(id: record.helpTaskId, name: "食器洗い", isActive: true, coinRate: 30)
+        }
+
+        XCTAssertEqual(saved?.recordedAt, fixedDate(dayOffset: -2, hour: 12))
+        XCTAssertEqual(saved?.coinRate, 10, "日付だけ直したなら、記録した時の単価のまま")
+    }
+
+    @MainActor
+    func testSaveUsesNewTaskRateWhenTaskIsChanged() async {
+        let saved = await savedRecord(coinRate: 10) { _ in
+            HelpTask(id: UUID(), name: "掃除", isActive: true, coinRate: 30)
+        }
+
+        XCTAssertEqual(saved?.coinRate, 30)
+    }
 }

@@ -611,4 +611,26 @@ final class MonthlySummaryViewModelTests: XCTestCase {
         XCTAssertEqual(label, "July 2026", "rendered: \(label)")
         XCTAssertFalse(label.contains("年"), "en locale に日本語表記が混入: \(label)")
     }
+
+    // MARK: - 記録した時の単価 (#310)
+
+    @MainActor
+    func testBreakdownAndTotalUseRecordRate() async {
+        let cal = Calendar.current
+        var components = cal.dateComponents([.year, .month], from: Date())
+        components.day = 1
+        components.hour = 12
+        let recordedAt = cal.date(from: components)!
+        let dishes = HelpTask(id: UUID(), name: "皿洗い", isActive: true, coinRate: 100)
+        mockHelpTaskRepository.tasks = [dishes]
+        mockHelpRecordRepository.records = [
+            HelpRecord(id: UUID(), childId: child.id, helpTaskId: dishes.id, recordedAt: recordedAt, coinRate: 10),
+            HelpRecord(id: UUID(), childId: child.id, helpTaskId: dishes.id, recordedAt: recordedAt)
+        ]
+
+        await viewModel.loadMonth()
+
+        XCTAssertEqual(viewModel.snapshot?.totalCoins, 110)
+        XCTAssertEqual(viewModel.snapshot?.taskBreakdown.first?.coinTotal, 110, "内訳の合計も月の合計とそろう")
+    }
 }

@@ -301,7 +301,8 @@ class RecordViewModel: BaseViewModel {
                     id: UUID(),
                     childId: child.id,
                     helpTaskId: taskId,
-                    recordedAt: normalizedDate
+                    recordedAt: normalizedDate,
+                    coinRate: task.coinRate
                 )
                 do {
                     try await helpRecordRepository.save(helpRecord)
@@ -387,7 +388,8 @@ class RecordViewModel: BaseViewModel {
                     id: UUID(),
                     childId: child.id,
                     helpTaskId: task.id,
-                    recordedAt: normalizedDate
+                    recordedAt: normalizedDate,
+                    coinRate: task.coinRate
                 )
                 
                 try await helpRecordRepository.save(helpRecord)

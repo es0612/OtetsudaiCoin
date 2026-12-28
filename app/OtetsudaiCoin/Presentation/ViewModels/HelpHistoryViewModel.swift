@@ -148,7 +148,7 @@ struct HelpRecordWithDetails: Identifiable {
     }
     
     var earnedCoins: Int {
-        return task.coinRate
+        return helpRecord.earnedCoins(currentRate: task.coinRate)
     }
 }
 

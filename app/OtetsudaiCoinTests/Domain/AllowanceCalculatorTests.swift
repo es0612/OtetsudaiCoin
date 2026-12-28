@@ -165,4 +165,19 @@ final class AllowanceCalculatorTests: XCTestCase {
         let rs = records([day(2026, 11, 1), day(2026, 11, 2), day(2026, 12, 25)])
         XCTAssertEqual(AllowanceCalculator().calculateConsecutiveDays(records: rs, today: day(2026, 11, 2)), 2)
     }
+
+    // MARK: - 記録した時の単価 (#310)
+
+    func testMonthlyAllowanceUsesRecordRateThenCurrentRate() {
+        let taskId = UUID()
+        let task = HelpTask(id: taskId, name: "お皿洗い", isActive: true, coinRate: 20)
+        let records = [
+            HelpRecord(id: UUID(), childId: UUID(), helpTaskId: taskId, recordedAt: Date(), coinRate: 5),
+            HelpRecord(id: UUID(), childId: UUID(), helpTaskId: taskId, recordedAt: Date())
+        ]
+
+        let allowance = AllowanceCalculator().calculateMonthlyAllowance(records: records, tasks: [task])
+
+        XCTAssertEqual(allowance, 25, "単価のある記録は 5、無い記録は今の単価の 20")
+    }
 }
