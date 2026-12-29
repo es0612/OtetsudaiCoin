@@ -148,10 +148,10 @@ Thank you for using Otetsudai Coin!
   - 担当: Claude (Simulator)
   - 取り方: 公開版 1.1.10 に記録と支払いを入れ、この版で上書きして比べる
   - 証拠: #310 の 2026-12-29 のコメント。上書きの前後で記録・額・支払いは同じ。単価を 10 → 20 に変えても過去の月の額は変わらず、支払い済みの月が未払いに戻らない。変えた後の新しい記録だけ 20。1.1.9 以前からの上書きは未確認
-- [ ] ja / en 両方のロケールで起動する
+- [x] ja / en 両方のロケールで起動する
   - 担当: Claude (Simulator。iPhone と iPad)
   - 取り方: ビルド元 commit を ja / en で起動し、各ロケールで最初に見えた画面のスクショを Read で目視する
-  - 証拠:
+  - 証拠: 2026-12-29、`7e83bc4` を Mac の Xcode 27.2 (27B52) の Release でビルドし、iOS 27.2 の Simulator (iPhone 17・iPad Pro 13-inch (M5)) で 4 通りとも起動。初回: ja「おてつだいコインへようこそ！」／en「Welcome to OtetsudaiCoin!」。チュートリアル完了後のホーム: ja「お子様を登録してください」／en「Please register a child」。.ips は 0 件。手元のビルドで、build 168 の実物 (Xcode 27.3 製) ではない
 
 ### App Store Connect
 
