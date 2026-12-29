@@ -1,6 +1,6 @@
 # v1.1.11 リリース手順書
 
-ステータス: **審査待ち** (2026-12-29 15:42 JST に build 168 で審査へ提出)
+ステータス: **公開済み** (2026-12-29 15:42 JST に build 168 で審査へ提出し、2026-12-30 03:38 JST に公開。§ 4 はタグ・GitHub Release・振り返りが残り)
 
 このドキュメントは v1.1.11 を App Store Connect (ASC) へ提出するための手順書です。ASC への入力は `asc-submission-prep` skill (Chrome 経路) で行い、「審査へ提出」は人が押すか、人のチャット・決定カードでの依頼を受けて Claude が押します。
 
@@ -173,7 +173,7 @@ Thank you for using Otetsudai Coin!
 
 - [ ] **承認されたら**、次の version (1.1.12) への bump PR を他の PR より先に merge する (Xcode Cloud の train closed 対策、#235)
 - [ ] bump PR の merge 後すぐ `git tag -a v1.1.11 -m "v1.1.11" 7e83bc4 && git push origin v1.1.11` (承認前にタグを打たない。クラウドからはタグの push が拒否されるので Mac から)
-- [ ] 公開後に `scripts/release-status.sh` で 1.1.11 を実測する
+- [x] 公開後に `scripts/release-status.sh` で 1.1.11 を実測する — 2026-12-30 08:00 JST、iTunes Lookup で JP / US とも 1.1.11 (2026-12-29T18:38:24Z)
 - [ ] GitHub Release を作成 (§ 2.1 / § 2.3)
 - [ ] #310 に公開を記録する (案 (c) が残るので close しない)
 - [ ] `release-retrospective` skill で振り返り
