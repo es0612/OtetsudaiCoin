@@ -1376,4 +1376,34 @@ final class RecordViewModelTests: XCTestCase {
         vm.syncToTodayIfDayChanged()
         XCTAssertEqual(vm.recordedDate, zoned("America/Los_Angeles", 2026, 12, 1, 12))
     }
+
+    // MARK: - 記録した時の単価 (#310)
+
+    @MainActor
+    func testRecordHelpSavesRateAtRecordingTime() async {
+        viewModel.selectChild(Child(id: UUID(), name: "太郎", themeColor: "#FF5733"))
+        viewModel.selectTask(HelpTask(id: UUID(), name: "お風呂を入れる", isActive: true, coinRate: 25))
+
+        viewModel.recordHelp()
+        await waitUntil { !self.viewModel.isLoading }
+
+        XCTAssertEqual(mockHelpRecordRepository.records.map(\.coinRate), [25])
+    }
+
+    @MainActor
+    func test_recordBulkHelp_savesEachTaskRate() async {
+        let dishes = HelpTask(id: UUID(), name: "お皿洗い", isActive: true, coinRate: 15)
+        let bath = HelpTask(id: UUID(), name: "お風呂を入れる", isActive: true, coinRate: 25)
+        viewModel.selectChild(Child(id: UUID(), name: "太郎", themeColor: "#FF5733"))
+        viewModel.availableTasks = [dishes, bath]
+        viewModel.isBulkMode = true
+        viewModel.selectedTaskIds = [dishes.id, bath.id]
+
+        viewModel.recordBulkHelp()
+        await waitUntil { !self.viewModel.isLoading }
+
+        let rates = Dictionary(uniqueKeysWithValues: mockHelpRecordRepository.records.map { ($0.helpTaskId, $0.coinRate) })
+        XCTAssertEqual(rates[dishes.id], .some(15))
+        XCTAssertEqual(rates[bath.id], .some(25))
+    }
 }

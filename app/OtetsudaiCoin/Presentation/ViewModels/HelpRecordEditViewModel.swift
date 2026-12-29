@@ -166,11 +166,15 @@ class HelpRecordEditViewModel: BaseViewModel {
             DebugLogger.logTaskStart(taskName: "HelpRecordEditViewModel.saveChanges")
             
             do {
+                // 日付だけの修正では、記録した時の単価を変えない。お手伝いを選び直したら、
+                // 選んだお手伝いの今の単価にする (#310)
+                let coinRate = task.id == helpRecord.helpTaskId ? helpRecord.coinRate : task.coinRate
                 let updatedRecord = HelpRecord(
                     id: helpRecord.id,
                     childId: helpRecord.childId,
                     helpTaskId: task.id,
-                    recordedAt: normalizedDate
+                    recordedAt: normalizedDate,
+                    coinRate: coinRate
                 )
                 
                 DebugLogger.debug("Updating record: \(updatedRecord.id)")

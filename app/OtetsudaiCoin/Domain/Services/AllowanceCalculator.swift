@@ -4,7 +4,7 @@ class AllowanceCalculator {
     func calculateMonthlyAllowance(records: [HelpRecord], tasks: [HelpTask]) -> Int {
         let taskMap = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.coinRate) })
         return records.reduce(0) { total, record in
-            total + (taskMap[record.helpTaskId] ?? 10)
+            total + record.earnedCoins(currentRate: taskMap[record.helpTaskId] ?? 10)
         }
     }
     

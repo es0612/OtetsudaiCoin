@@ -71,7 +71,8 @@ class SampleDataService {
                         id: UUID(),
                         childId: randomChild.id,
                         helpTaskId: randomTask.id,
-                        recordedAt: recordDate
+                        recordedAt: recordDate,
+                        coinRate: randomTask.coinRate
                     )
                     records.append(record)
                 }

@@ -184,6 +184,9 @@ class CoreDataHelpTaskRepository: HelpTaskRepository {
                     
                     let results = try backgroundContext.fetch(request)
                     if let cdHelpTask = results.first {
+                        if cdHelpTask.coinRate != Int32(helpTask.coinRate) {
+                            try Self.fixCoinRateOfOldRecords(of: cdHelpTask, in: backgroundContext)
+                        }
                         cdHelpTask.name = helpTask.name
                         cdHelpTask.isActive = helpTask.isActive
                         cdHelpTask.coinRate = Int32(helpTask.coinRate)
@@ -205,6 +208,19 @@ class CoreDataHelpTaskRepository: HelpTaskRepository {
             }
         }
     }
+
+    /// 単価が空の記録 (#310 より前の記録) に、変える前の単価を書き込む。
+    /// 空のままだと、額を今の単価で計算するので、単価を変えたときに過去の額まで変わってしまう。
+    /// 保存は呼び出し側で、単価の変更と同じ 1 回にまとめる。
+    private static func fixCoinRateOfOldRecords(of cdHelpTask: CDHelpTask, in context: NSManagedObjectContext) throws {
+        let request: NSFetchRequest<CDHelpRecord> = CDHelpRecord.fetchRequest()
+        request.predicate = NSPredicate(format: "helpTask == %@ AND coinRate == nil", cdHelpTask)
+        let oldRate = NSNumber(value: cdHelpTask.coinRate)
+        for cdHelpRecord in try context.fetch(request) {
+            cdHelpRecord.coinRate = oldRate
+        }
+    }
+
     func updateSortOrders(_ orderedIds: [UUID]) async throws {
         DebugLogger.logTaskStart(taskName: "updateSortOrders HelpTasks")
         let startTime = Date()
