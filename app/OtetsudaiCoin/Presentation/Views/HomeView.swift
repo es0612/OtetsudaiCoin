@@ -131,7 +131,7 @@ struct HomeView: View {
     }
 
     /// 開いた札の 2 つのボタンが下のタブに隠れるときだけ、見える所まで送る。
-    /// 大きい文字やお知らせがあるときに起きる。もう見えていれば動かない
+    /// 大きい文字やお知らせがあるときに起きる。札の下の端まで見えていれば動かない
     private func scrollToOpenCard(of child: Child, with proxy: ScrollViewProxy) {
         Task { @MainActor in
             // 札が開いた後の高さで位置を決めるため、開く動きが終わるのを待つ
