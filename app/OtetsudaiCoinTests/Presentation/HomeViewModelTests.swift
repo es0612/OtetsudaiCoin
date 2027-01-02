@@ -385,6 +385,57 @@ final class HomeViewModelTests: XCTestCase {
     }
 }
 
+// MARK: - #149 家族の今月のまとめ
+
+extension HomeViewModelTests {
+    @MainActor
+    func testLoadChildren_fillsFamilySummaryBeforeSelectingChild() async {
+        let taro = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
+        let hanako = Child(id: UUID(), name: "花子", themeColor: "#33FF57")
+        mockChildRepository.children = [taro, hanako]
+        mockHelpRecordRepository.records = [
+            HelpRecord(id: UUID(), childId: taro.id, helpTaskId: UUID(), recordedAt: Date()),
+            HelpRecord(id: UUID(), childId: taro.id, helpTaskId: UUID(), recordedAt: Date())
+        ]
+        mockAllowanceCalculator.monthlyAllowance = 30
+
+        await viewModel.loadChildrenAsync()
+
+        XCTAssertNil(viewModel.selectedChild)
+        XCTAssertEqual(viewModel.familySummary.summary(for: taro.id)?.recordCount, 2)
+        XCTAssertEqual(viewModel.familySummary.summary(for: hanako.id)?.recordCount, 0)
+        XCTAssertEqual(viewModel.familySummary.totalCoins, 60)
+    }
+
+    /// 子どもを選んでいなくても、記録した後にホームへ戻ると家族のまとめが新しくなる
+    @MainActor
+    func testRefreshData_updatesFamilySummaryWithoutSelection() async {
+        let taro = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
+        mockChildRepository.children = [taro]
+        await viewModel.loadChildrenAsync()
+        XCTAssertEqual(viewModel.familySummary.summary(for: taro.id)?.recordCount, 0)
+
+        mockHelpRecordRepository.records = [
+            HelpRecord(id: UUID(), childId: taro.id, helpTaskId: UUID(), recordedAt: Date())
+        ]
+        viewModel.refreshData()
+        await viewModel.refreshSummaryTask?.value
+
+        XCTAssertEqual(viewModel.familySummary.summary(for: taro.id)?.recordCount, 1)
+    }
+
+    @MainActor
+    func testLoadChildren_clearsFamilySummaryWhenNoChildren() async {
+        let taro = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
+        mockChildRepository.children = [taro]
+        await viewModel.loadChildrenAsync()
+        mockChildRepository.children = []
+        await viewModel.loadChildrenAsync()
+
+        XCTAssertEqual(viewModel.familySummary, .empty)
+    }
+}
+
 // MARK: - Mock Classes
 
 class MockAllowanceCalculator: AllowanceCalculator {

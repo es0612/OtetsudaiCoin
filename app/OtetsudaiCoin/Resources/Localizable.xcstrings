@@ -110,16 +110,6 @@
         }
       }
     },
-    "%@ちゃんの記録" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@'s records"
-          }
-        }
-      }
-    },
     "%@のお小遣い%lldコインを支払いますか？" : {
       "localizations" : {
         "ja" : {
@@ -204,6 +194,68 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld"
+          }
+        }
+      }
+    },
+    "今月、かぞくで ためた" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Our family's coins this month"
+          }
+        }
+      }
+    },
+    "%lld 日つづいてる" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld-day streak"
+          }
+        }
+      }
+    },
+    "今月のお手伝いは、これから" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No chores yet this month"
+          }
+        }
+      }
+    },
+    "きょうの お手伝いを つける" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record today's chores"
+          }
+        }
+      }
+    },
+    "%lld 回" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld chore"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld chores"
+                }
+              }
+            }
           }
         }
       }

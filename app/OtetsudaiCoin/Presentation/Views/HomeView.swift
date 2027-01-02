@@ -6,11 +6,14 @@ struct HomeView: View {
     // 子ども 0 人時の空状態 CTA から ChildFormView を開くための pass-through (Issue #149)
     let childManagementViewModel: ChildManagementViewModel
     @State private var showingAddChildForm = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
-            VStack {
-                if viewModel.isLoading {
+            VStack(spacing: 0) {
+                // 読み直しのたびに画面を差し替えると、瓶のコインが毎回消えるので、最初の 1 回だけ待つ形を出す
+                if viewModel.isLoading && viewModel.children.isEmpty {
                     SkeletonViews.HomeViewSkeleton()
                 } else if let errorMessage = viewModel.errorMessage {
                     VStack {
@@ -29,14 +32,14 @@ struct HomeView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if viewModel.children.isEmpty {
-                    VStack {
-                        Image(systemName: "person.crop.circle.badge.plus")
-                            .font(.largeTitle)
-                            .foregroundColor(AccessibilityColors.textSecondary)
+                    VStack(spacing: AppSpacing.xxl) {
+                        // まだ空の瓶
+                        CoinJarView(coinCount: 0, outline: AccessibilityColors.homeAccentText)
                         Text("お子様を登録してください")
-                            .appFont(.sectionHeader)
-                            .foregroundColor(AccessibilityColors.textSecondary)
-                            .padding()
+                            .font(.system(.title2, design: .rounded).weight(.heavy))
+                            .foregroundColor(AccessibilityColors.homeInk)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal)
                         // Issue #149: 空状態から直接子ども登録へ進める CTA
                         // (履歴画面の空状態 CTA と同じ .primaryButton() パターン)
                         Button(action: {
@@ -53,24 +56,56 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
-                        VStack(spacing: DeviceInfo.contentPadding) {
-                            // 未支払い警告バナー
-                            if viewModel.showUnpaidWarning {
-                                unpaidWarningBanner
+                        VStack(spacing: AppSpacing.lg) {
+                            HomeHeaderView(totalCoins: viewModel.familySummary.totalCoins)
+
+                            VStack(spacing: AppSpacing.lg) {
+                                // 未支払い警告バナー
+                                if viewModel.showUnpaidWarning {
+                                    unpaidWarningBanner
+                                }
+
+                                childrenListView
+
+                                Button {
+                                    NotificationCenter.default.post(name: .navigateToRecord, object: nil)
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "plus.circle.fill")
+                                        Text("きょうの お手伝いを つける")
+                                            .minimumScaleFactor(0.8)
+                                    }
+                                }
+                                .buttonStyle(HomePrimaryButtonStyle())
+                                .accessibilityIdentifier("home_record_button")
                             }
-                            
-                            if let selectedChild = viewModel.selectedChild {
-                                childStatsView(for: selectedChild)
-                            }
-                            
-                            childrenListView
+                            .padding(.horizontal, DeviceInfo.contentPadding)
+                            .padding(.bottom, AppSpacing.xxl)
+                            .frame(maxWidth: DeviceInfo.ipadMaxContentWidth)
+                            .frame(maxWidth: .infinity)
+                            .background(AccessibilityColors.homePage)
                         }
-                        .adaptivePadding()
+                        .background(AccessibilityColors.homePage)
                     }
-                    .adaptiveContentWidth()
+                    // 時計の後ろと、下に引っぱったときの上の余白も、帯の色でつなげる
+                    .background(alignment: .top) {
+                        AccessibilityColors.homeBand
+                            .frame(height: 240)
+                            .ignoresSafeArea(edges: .top)
+                    }
+                    // スクロールした札が、時計と重なって見えないようにする
+                    .overlay(alignment: .top) {
+                        AccessibilityColors.homeBand
+                            .ignoresSafeArea(edges: .top)
+                            .frame(height: 0)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(AccessibilityColors.homePage.ignoresSafeArea())
+            // 題名は上の帯に代えた。開いた先の「戻る」の名前にだけ使う
             .navigationTitle("おてつだいコイン")
+            .toolbar(.hidden, for: .navigationBar)
             .task {
                 // #44: 初期ロードを View 側の `.task` に統一（履歴系画面と同じパターン）。
                 // `.onAppear` から fire-and-forget の Task 起動だと、NotificationManager 経由の
@@ -98,71 +133,51 @@ struct HomeView: View {
         }
     }
 
-    private func childStatsView(for child: Child) -> some View {
-        VStack(spacing: 20) {
-            // 子供のアバター + 名前
-            VStack(spacing: 12) {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(hex: child.themeColor) ?? .blue, (Color(hex: child.themeColor) ?? .blue).opacity(0.7)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 80, height: 80)
-                    .overlay(
-                        Text(String(child.name.prefix(1)))
-                            .appFont(.appTitle)
-                            .foregroundColor(.white)
-                    )
-                    .shadow(color: (Color(hex: child.themeColor) ?? .blue).opacity(0.3), radius: 8, x: 0, y: 4)
+    /// 子どもが 1 人だけなら、選ばなくても開いておく
+    private func isOpen(_ child: Child) -> Bool {
+        viewModel.selectedChild?.id == child.id || viewModel.children.count == 1
+    }
 
-                Text("\(child.name)ちゃんの記録")
-                    .appFont(.sectionHeader)
-                    .foregroundColor(AccessibilityColors.textPrimary)
-            }
-
-            // 入口2つ（旧: 無地アイコン3つ）
-            VStack(spacing: 8) {
-                NavigationLink(destination: monthlySummaryView(for: child)) {
-                    entryRow(icon: "chart.bar.doc.horizontal", title: "月のまとめ", color: Color(hex: child.themeColor) ?? .blue)
-                }
-                .accessibilityIdentifier("home_monthly_summary_entry")
-
-                NavigationLink(destination: getHelpHistoryView(for: child)) {
-                    entryRow(icon: "list.clipboard", title: "お手伝い履歴", color: Color(hex: child.themeColor) ?? .blue)
-                }
-                .accessibilityIdentifier("home_help_history_entry")
-            }
-
-            // 統計（今月のコイン + 連続記録）
-            HStack(spacing: DeviceInfo.statisticsCardSpacing) {
-                StatisticsCard(
-                    icon: "dollarsign.circle.fill",
-                    title: "今月のコイン",
-                    value: "\(viewModel.monthlyAllowance)",
-                    subtitle: "コイン獲得！",
-                    color: .green,
-                    style: .large
-                )
-                StatisticsCard(
-                    icon: "flame.fill",
-                    title: "連続記録",
-                    value: "\(viewModel.consecutiveDays)",
-                    subtitle: "日連続！",
-                    color: .orange,
-                    style: .large
+    private var childrenListView: some View {
+        // iPad の広い画面では 2 列に並ぶ
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 300), spacing: AppSpacing.lg, alignment: .top)],
+            spacing: AppSpacing.lg
+        ) {
+            ForEach(viewModel.children, id: \.id) { child in
+                HomeChildCard(
+                    child: child,
+                    summary: viewModel.familySummary.summary(for: child.id),
+                    isOpen: isOpen(child),
+                    onSelect: { viewModel.selectChild(child) },
+                    entries: { entries(for: child) }
                 )
             }
         }
-        .adaptivePadding()
-        .background(
-            RoundedRectangle(cornerRadius: AppRadius.xLarge)
-                .fill(AccessibilityColors.cardBackgroundGrouped)
-                .appShadow(AppShadow.floating)
-        )
-        .padding(.horizontal, DeviceInfo.contentPadding)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: viewModel.selectedChild?.id)
+    }
+
+    /// 選んだ子の、月のまとめとお手伝い履歴への入口
+    @ViewBuilder private func entries(for child: Child) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 10) { entryLinks(for: child) }
+        } else {
+            HStack(spacing: 10) { entryLinks(for: child) }
+        }
+    }
+
+    @ViewBuilder private func entryLinks(for child: Child) -> some View {
+        NavigationLink(destination: monthlySummaryView(for: child)) {
+            HomeEntryLabel(icon: "chart.bar.fill", title: "月のまとめ")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home_monthly_summary_entry")
+
+        NavigationLink(destination: getHelpHistoryView(for: child)) {
+            HomeEntryLabel(icon: "list.clipboard.fill", title: "お手伝い履歴")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home_help_history_entry")
     }
     
     private func getHelpHistoryView(for child: Child) -> some View {
@@ -191,88 +206,23 @@ struct HomeView: View {
             .onAppear { Task { await vm.loadMonth() } }
     }
 
-    @ViewBuilder
-    private func entryRow(icon: String, title: LocalizedStringKey, color: Color) -> some View {
-        HStack {
-            Image(systemName: icon).foregroundColor(color)
-            Text(title).appFont(.sectionHeader).foregroundColor(AccessibilityColors.textPrimary)
-            Spacer()
-            Image(systemName: "chevron.right").font(.caption).foregroundColor(AccessibilityColors.textSecondary)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .background(
-            RoundedRectangle(cornerRadius: AppRadius.medium)
-                .fill(AccessibilityColors.cardBackgroundGrouped)
-                .appShadow(AppShadow.card)
-        )
-    }
-
-    private var childrenListView: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("お子様を選択")
-                .appFont(.sectionHeader)
-                .padding(.horizontal, DeviceInfo.contentPadding)
-            
-            LazyVStack(spacing: 8) {
-                ForEach(viewModel.children, id: \.id) { child in
-                    Button(action: {
-                        viewModel.selectChild(child)
-                    }) {
-                        HStack {
-                            Circle()
-                                .fill(Color(hex: child.themeColor) ?? .blue)
-                                .frame(width: 40, height: 40)
-                                .overlay(
-                                    Text(String(child.name.prefix(1)))
-                                        .font(.headline)
-                                        .foregroundColor(.white)
-                                )
-                            
-                            Text(child.name)
-                                .font(.title3)
-                                .foregroundColor(AccessibilityColors.textPrimary)
-                            
-                            Spacer()
-                            
-                            if viewModel.selectedChild?.id == child.id {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(Color(hex: child.themeColor) ?? .blue)
-                            }
-                        }
-                        .padding(.vertical, 12)
-                        .padding(.horizontal, 16)
-                        .background(
-                            RoundedRectangle(cornerRadius: AppRadius.medium)
-                                .fill(AccessibilityColors.cardBackgroundGrouped)
-                                .appShadow(AppShadow.card)
-                        )
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                    .accessibilityIdentifier("child_button")
-                }
-            }
-            .padding(.horizontal, DeviceInfo.contentPadding)
-        }
-    }
-    
     private var unpaidWarningBanner: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Image(systemName: "bell.badge.fill")
-                    .foregroundColor(AccessibilityColors.warningOrange)
+                    .foregroundColor(AccessibilityColors.homeAccentText)
                     .font(.title3)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("未支払いのお小遣いがあります")
                         .font(.subheadline)
-                        .foregroundColor(AccessibilityColors.textPrimary)
+                        .foregroundColor(AccessibilityColors.homeInk)
                         .fontWeight(.semibold)
 
                     if let message = viewModel.unpaidWarningMessage {
                         Text(message)
                             .font(.caption)
-                            .foregroundColor(AccessibilityColors.textSecondary)
+                            .foregroundColor(AccessibilityColors.homeInkSoft)
                     }
                 }
 
@@ -281,18 +231,18 @@ struct HomeView: View {
                 Text("\(viewModel.totalUnpaidAmount)コイン")
                     .font(.headline)
                     .fontWeight(.bold)
-                    .foregroundColor(AccessibilityColors.warningOrange)
+                    .foregroundColor(AccessibilityColors.homeAccentText)
             }
 
             if !viewModel.unpaidPeriods.isEmpty {
                 HStack {
                     Text("未支払い期間: ")
                         .font(.caption)
-                        .foregroundColor(AccessibilityColors.textSecondary)
+                        .foregroundColor(AccessibilityColors.homeInkSoft)
 
                     Text(viewModel.unpaidPeriodsText())
                         .font(.caption)
-                        .foregroundColor(AccessibilityColors.textPrimary)
+                        .foregroundColor(AccessibilityColors.homeInk)
                         .fontWeight(.medium)
 
                     Spacer()
@@ -314,34 +264,33 @@ struct HomeView: View {
                                 .fontWeight(.medium)
                             Image(systemName: "arrow.right").font(.caption)
                         }
-                        .foregroundColor(AccessibilityColors.warningOrange)
+                        .foregroundColor(AccessibilityColors.homeAccentText)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(
-                            RoundedRectangle(cornerRadius: AppRadius.small)
-                                .fill(AccessibilityColors.warningOrange.opacity(0.15))
+                            RoundedRectangle(cornerRadius: AppRadius.medium)
+                                .fill(AccessibilityColors.homePage)
                         )
                     }
                     .accessibilityIdentifier("home_unpaid_summary_link")
                 }
             }
         }
-        .padding(14)
+        .padding(AppSpacing.lg)
         .background(
-            RoundedRectangle(cornerRadius: AppRadius.medium)
+            RoundedRectangle(cornerRadius: AppRadius.xLarge)
                 .fill(AccessibilityColors.cardBackgroundGrouped)
                 .appShadow(AppShadow.cardElevated)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: AppRadius.medium)
-                .stroke(AccessibilityColors.warningOrange.opacity(0.3), lineWidth: 1)
+            RoundedRectangle(cornerRadius: AppRadius.xLarge)
+                .stroke(AccessibilityColors.homeAccentText.opacity(0.35), lineWidth: 1)
         )
         // 検証撮影がバナーの出現を待つための id (Issue #309)。AX サイズではバナーだけで
         // 画面が埋まり、下の「お小遣いを確認」も子どものカードも画面外になる。
         // `.contain` を先に付け、中のリンクの id (home_unpaid_summary_link) を上書きしない。
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home_unpaid_banner")
-        .padding(.horizontal, DeviceInfo.contentPadding)
     }
 }
 

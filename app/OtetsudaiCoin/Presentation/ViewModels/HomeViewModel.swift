@@ -9,6 +9,8 @@ class HomeViewModel: BaseViewModel {
     var currentMonthEarnings: Int = 0
     var consecutiveDays: Int = 0
     var totalRecordsThisMonth: Int = 0
+    /// 家族みんなの今月のまとめ。子どもを選ぶ前から出す (#149)
+    var familySummary: FamilyMonthSummary = .empty
     // isLoading / errorMessage / successMessage は BaseViewModel から継承
 
     // 未支払い警告機能
@@ -25,6 +27,7 @@ class HomeViewModel: BaseViewModel {
     private let allowancePaymentRepository: AllowancePaymentRepository
     private let unpaidDetector: UnpaidAllowanceDetectorService
     private(set) var refreshDataTask: Task<Void, Never>?
+    private(set) var refreshSummaryTask: Task<Void, Never>?
 
     init(
         childRepository: ChildRepository,
@@ -82,9 +85,11 @@ class HomeViewModel: BaseViewModel {
             let loadedChildren = try await childRepository.findAll()
             children = loadedChildren
 
-            // 未支払いのお小遣いがあるかチェック
-            if !children.isEmpty {
-                await checkUnpaidAllowances()
+            if children.isEmpty {
+                familySummary = .empty
+            } else {
+                // 今月のまとめと、未支払いのお小遣いの確認（記録の読み込みは 1 回にまとめる）
+                await loadSummaryAndUnpaidAllowances()
             }
 
             setLoading(false)
@@ -103,10 +108,31 @@ class HomeViewModel: BaseViewModel {
         refreshDataTask?.cancel()
         
         selectedChild = child
-        refreshData()
+        refreshSelectedChild()
     }
     
+    /// 記録が変わったとき・ホームに戻ったときの読み直し。子どもを選んでいなくても、家族のまとめは新しくする
     func refreshData() {
+        refreshFamilySummary()
+        refreshSelectedChild()
+    }
+
+    private func refreshFamilySummary() {
+        guard !children.isEmpty else { return }
+        refreshSummaryTask?.cancel()
+        refreshSummaryTask = Task {
+            do {
+                let (recordsByChild, tasks) = try await loadRecordsAndTasks()
+                guard !Task.isCancelled else { return }
+                updateFamilySummary(recordsByChild: recordsByChild, tasks: tasks)
+            } catch {
+                guard !Task.isCancelled else { return }
+                setUserFriendlyError(error)
+            }
+        }
+    }
+
+    private func refreshSelectedChild() {
         guard let child = selectedChild else { return }
         
         // 実行中のタスクをキャンセル
@@ -158,6 +184,34 @@ class HomeViewModel: BaseViewModel {
     }
     
     // MARK: - Private Methods
+
+    /// 子どもごとの全記録と、お手伝いの一覧
+    private func loadRecordsAndTasks() async throws -> (recordsByChild: [UUID: [HelpRecord]], tasks: [HelpTask]) {
+        var recordsByChild: [UUID: [HelpRecord]] = [:]
+        for child in children {
+            recordsByChild[child.id] = try await helpRecordRepository.findByChildId(child.id)
+        }
+        return (recordsByChild, try await helpTaskRepository.findAll())
+    }
+
+    private func updateFamilySummary(recordsByChild: [UUID: [HelpRecord]], tasks: [HelpTask]) {
+        familySummary = FamilyMonthSummary.make(
+            childIds: children.map(\.id),
+            recordsByChild: recordsByChild,
+            tasks: tasks,
+            calculator: allowanceCalculator
+        )
+    }
+
+    private func loadSummaryAndUnpaidAllowances() async {
+        do {
+            let (recordsByChild, tasks) = try await loadRecordsAndTasks()
+            updateFamilySummary(recordsByChild: recordsByChild, tasks: tasks)
+            try await updateUnpaidAllowances(recordsByChild: recordsByChild, tasks: tasks)
+        } catch {
+            setUserFriendlyError(error)
+        }
+    }
     
     /// 表示用の値を更新
     private func updateDisplayValues(
@@ -181,39 +235,38 @@ class HomeViewModel: BaseViewModel {
     
     func checkUnpaidAllowances() async {
         do {
-            var allUnpaidPeriods: [UnpaidPeriod] = []
-
-            for child in children {
-                // 子供別のお手伝い記録とタスクを取得
-                let helpRecords = try await helpRecordRepository.findByChildId(child.id)
-                let tasks = try await helpTaskRepository.findAll()
-                let payments = try await allowancePaymentRepository.findByChildId(child.id)
-
-                // 未支払い期間を検出
-                let childUnpaidPeriods = unpaidDetector.detectUnpaidPeriods(
-                    childId: child.id,
-                    helpRecords: helpRecords,
-                    payments: payments,
-                    tasks: tasks
-                )
-
-                allUnpaidPeriods.append(contentsOf: childUnpaidPeriods)
-            }
-
-            // UI更新
-            unpaidPeriods = allUnpaidPeriods
-            hasUnpaidAllowances = !allUnpaidPeriods.isEmpty
-            showUnpaidWarning = hasUnpaidAllowances
-            totalUnpaidAmount = allUnpaidPeriods.reduce(0) { $0 + $1.expectedAmount }
-
-            if hasUnpaidAllowances {
-                generateUnpaidWarningMessage()
-            } else {
-                unpaidWarningMessage = nil
-            }
-
+            let (recordsByChild, tasks) = try await loadRecordsAndTasks()
+            try await updateUnpaidAllowances(recordsByChild: recordsByChild, tasks: tasks)
         } catch {
             setUserFriendlyError(error)
+        }
+    }
+
+    private func updateUnpaidAllowances(recordsByChild: [UUID: [HelpRecord]], tasks: [HelpTask]) async throws {
+        var allUnpaidPeriods: [UnpaidPeriod] = []
+
+        for child in children {
+            let payments = try await allowancePaymentRepository.findByChildId(child.id)
+
+            // 未支払い期間を検出
+            allUnpaidPeriods += unpaidDetector.detectUnpaidPeriods(
+                childId: child.id,
+                helpRecords: recordsByChild[child.id] ?? [],
+                payments: payments,
+                tasks: tasks
+            )
+        }
+
+        // UI更新
+        unpaidPeriods = allUnpaidPeriods
+        hasUnpaidAllowances = !allUnpaidPeriods.isEmpty
+        showUnpaidWarning = hasUnpaidAllowances
+        totalUnpaidAmount = allUnpaidPeriods.reduce(0) { $0 + $1.expectedAmount }
+
+        if hasUnpaidAllowances {
+            generateUnpaidWarningMessage()
+        } else {
+            unpaidWarningMessage = nil
         }
     }
 

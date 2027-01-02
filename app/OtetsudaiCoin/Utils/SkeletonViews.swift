@@ -101,101 +101,39 @@ struct SkeletonViews {
         }
     }
     
-    // MARK: - Composite Skeleton Components
+    // MARK: - Screen-specific Skeletons
     
-    /// 統計カード用スケルトン
-    struct StatsCardSkeleton: View {
+    /// ホーム画面用スケルトン。本物と同じ、上の帯と子どもの札の形で待つ
+    struct HomeViewSkeleton: View {
         var body: some View {
-            VStack(spacing: 12) {
-                HStack {
-                    SkeletonCircle(size: 24)
-                    Spacer()
-                }
+            VStack(spacing: AppSpacing.lg) {
+                HomeBandShape()
+                    .fill(AccessibilityColors.homeBand)
+                    .frame(height: 320)
+                    .background(alignment: .top) {
+                        AccessibilityColors.homeBand
+                            .frame(height: 200)
+                            .ignoresSafeArea(edges: .top)
+                    }
                 
-                VStack(alignment: .leading, spacing: 6) {
-                    SkeletonTextLine(width: 80, height: 16)
-                    SkeletonTextLine(width: 60, height: 24)
-                    SkeletonTextLine(width: 70, height: 14)
-                }
-            }
-            .padding()
-            .background(
-                RoundedRectangle(cornerRadius: AppRadius.large)
-                    .fill(Color(.systemBackground))
-                    .appShadow(AppShadow.cardElevated)
-            )
-        }
-    }
-    
-    /// リスト項目用スケルトン
-    struct ListItemSkeleton: View {
-        var body: some View {
-            HStack(spacing: 12) {
-                SkeletonCircle(size: 40)
-                
-                VStack(alignment: .leading, spacing: 6) {
-                    SkeletonTextLine(width: 120, height: 16)
-                    SkeletonTextLine(width: 80, height: 14)
+                ForEach(0..<2, id: \.self) { _ in
+                    HStack {
+                        VStack(alignment: .leading, spacing: AppSpacing.md) {
+                            SkeletonTextLine(width: 120, height: 20)
+                            SkeletonTextLine(width: 90, height: 28)
+                        }
+                        Spacer()
+                        SkeletonCircle(size: 48)
+                    }
+                    .padding(AppSpacing.xl)
+                    .background(
+                        RoundedRectangle(cornerRadius: 28, style: .continuous)
+                            .fill(AccessibilityColors.cardBackgroundGrouped)
+                    )
+                    .padding(.horizontal, DeviceInfo.contentPadding)
                 }
                 
                 Spacer()
-                
-                SkeletonBox(width: 24, height: 24, cornerRadius: AppRadius.medium)
-            }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: AppRadius.medium)
-                    .fill(Color(.systemBackground))
-                    .appShadow(AppShadow.card)
-            )
-        }
-    }
-    
-    // MARK: - Screen-specific Skeletons
-    
-    /// ホーム画面用スケルトン
-    struct HomeViewSkeleton: View {
-        var body: some View {
-            ScrollView {
-                VStack(spacing: 20) {
-                    // 選択された子供の統計情報
-                    VStack(spacing: 20) {
-                        VStack(spacing: 12) {
-                            SkeletonCircle(size: 80)
-                            SkeletonTextLine(width: 150, height: 20)
-                        }
-                        
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 16) {
-                            ForEach(0..<4, id: \.self) { _ in
-                                StatsCardSkeleton()
-                            }
-                        }
-                        
-                        // お小遣い支払いボタン
-                        SkeletonBox(width: nil, height: 50, cornerRadius: 25)
-                    }
-                    .padding()
-                    .background(
-                        RoundedRectangle(cornerRadius: AppRadius.xLarge)
-                            .fill(Color(.systemBackground))
-                            .appShadow(AppShadow.floating)
-                    )
-                    .padding(.horizontal)
-                    
-                    // 子供リスト
-                    VStack(alignment: .leading, spacing: 12) {
-                        SkeletonTextLine(width: 100, height: 18)
-                            .padding(.horizontal)
-                        
-                        LazyVStack(spacing: 8) {
-                            ForEach(0..<3, id: \.self) { _ in
-                                ListItemSkeleton()
-                            }
-                        }
-                    }
-                }
-                .padding()
             }
         }
     }

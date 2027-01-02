@@ -325,7 +325,7 @@ final class HomeViewTests: XCTestCase {
         )
     }
 
-    /// 子ども選択後の統計カード外枠と「月のまとめ / お手伝い履歴」行も同じ適応色を使う (棚卸し 06-home-selected)。
+    /// 子ども選択後も、札と、その中の「月のまとめ / お手伝い履歴」は適応色を使う (棚卸し 06-home-selected)。
     @MainActor
     func testSelectedChildCardsBackgroundUseGroupedAdaptiveColor() throws {
         let child = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
@@ -334,15 +334,69 @@ final class HomeViewTests: XCTestCase {
         let view = HomeView(viewModel: viewModel, childManagementViewModel: childManagementViewModel)
         let fills = try view.inspect().findAll(ViewType.Shape.self).compactMap { try? $0.fillShapeStyle(Color.self) }
 
-        let groupedCount = fills.filter { $0 == AccessibilityColors.cardBackgroundGrouped }.count
-        // 統計カード外枠 + 入口行 2 つ + 子どもカード 1 枚 = 最低 4 面
+        XCTAssertTrue(
+            fills.contains(AccessibilityColors.cardBackgroundGrouped),
+            "子どもの札が cardBackgroundGrouped で塗られていない / observed fills: \(fills)"
+        )
+        // 札の中の入口 2 つは、札より一段沈んだ地の色
         XCTAssertGreaterThanOrEqual(
-            groupedCount, 4,
-            "選択後のカード面が cardBackgroundGrouped で塗られていない (count=\(groupedCount)) / observed fills: \(fills)"
+            fills.filter { $0 == AccessibilityColors.homePage }.count, 2,
+            "「月のまとめ / お手伝い履歴」が homePage で塗られていない / observed fills: \(fills)"
         )
         XCTAssertFalse(
             fills.contains(Color(.systemBackground)),
             "ダークモードで黒地と同化する Color(.systemBackground) が残っている / observed fills: \(fills)"
         )
+    }
+
+    // MARK: - #149 選ぶ前から見える今月のまとめ
+
+    private func renderedTexts(_ view: HomeView) throws -> [String] {
+        try view.inspect().findAll(ViewType.Text.self).compactMap { try? $0.string(locale: Locale(identifier: "ja")) }
+    }
+
+    @MainActor
+    func testHomeShowsFamilyTotalAndEachChildBeforeSelection() throws {
+        let taro = Child(id: UUID(), name: "太郎", themeColor: "#FF5733")
+        let hanako = Child(id: UUID(), name: "花子", themeColor: "#33FF57")
+        viewModel.children = [taro, hanako]
+        viewModel.familySummary = FamilyMonthSummary(children: [
+            ChildMonthSummary(childId: taro.id, coins: 320, recordCount: 11, streakDays: 4),
+            ChildMonthSummary(childId: hanako.id, coins: 0, recordCount: 0, streakDays: 0)
+        ])
+
+        let texts = try renderedTexts(HomeView(viewModel: viewModel, childManagementViewModel: childManagementViewModel))
+
+        for expected in ["今月、かぞくで ためた", "11 回", "4 日つづいてる", "今月のお手伝いは、これから", "きょうの お手伝いを つける"] {
+            XCTAssertTrue(texts.contains(expected), "「\(expected)」が無い / rendered: \(texts)")
+        }
+        // 家族の合計と太郎の分で 2 か所
+        XCTAssertEqual(texts.filter { $0 == "320" }.count, 2, "rendered: \(texts)")
+        XCTAssertFalse(texts.contains("月のまとめ"), "選ぶ前から入口が開いている / rendered: \(texts)")
+    }
+
+    /// 子どもが 1 人だけの家では、選ばなくても入口が見える
+    @MainActor
+    func testOnlyChildIsOpenWithoutSelection() throws {
+        viewModel.children = [Child(id: UUID(), name: "太郎", themeColor: "#FF5733")]
+
+        let texts = try renderedTexts(HomeView(viewModel: viewModel, childManagementViewModel: childManagementViewModel))
+
+        XCTAssertTrue(texts.contains("月のまとめ"), "rendered: \(texts)")
+        XCTAssertTrue(texts.contains("お手伝い履歴"), "rendered: \(texts)")
+    }
+
+    @MainActor
+    func testRecordButtonAsksToOpenRecordTab() throws {
+        viewModel.children = [Child(id: UUID(), name: "太郎", themeColor: "#FF5733")]
+        let view = HomeView(viewModel: viewModel, childManagementViewModel: childManagementViewModel)
+        let ja = Locale(identifier: "ja")
+        let button = try XCTUnwrap(view.inspect().findAll(ViewType.Button.self).first { button in
+            ((try? button.labelView().findAll(ViewType.Text.self)) ?? []).contains { (try? $0.string(locale: ja)) == "きょうの お手伝いを つける" }
+        })
+
+        let opened = expectation(forNotification: .navigateToRecord, object: nil)
+        try button.tap()
+        wait(for: [opened], timeout: 1)
     }
 }

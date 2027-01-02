@@ -156,6 +156,30 @@ struct AccessibilityColors {
     /// タスクアイコン円の塗り (非選択時)。TaskIconView で使用 (#200 で 3 site から hoist)。
     static let taskIconUnselectedFill = Color.gray.opacity(0.1)
 
+    // MARK: - Home (#149・#278: アイコンの橙とコインを、中の画面へ持ち込む)
+
+    /// ホームの上の帯。白い文字を載せる (AA。BrandColorsTests で担保)
+    static let homeBand = Color.adaptive(light: "#CF4A06", dark: "#8A3206", fallback: .orange)
+
+    /// ホームの地。暗い表示では、札 (#1C1C1E) が浮くところまで落とした茶色
+    static let homePage = Color.adaptive(light: "#FFF1DC", dark: "#0F0805", fallback: .orange.opacity(0.1))
+
+    /// ホームの文字
+    static let homeInk = Color.adaptive(light: "#33200F", dark: "#FFF4E6", fallback: .primary)
+
+    /// ホームの補助の文字
+    static let homeInkSoft = Color.adaptive(light: "#6B4E36", dark: "#CDB8A6", fallback: .secondary)
+
+    /// ホームの押せる文字と、目を引きたい額
+    static let homeAccentText = Color.adaptive(light: "#C2410C", dark: "#FF9A5C", fallback: .orange)
+
+    /// 大きいボタンの下のふち
+    static let homeButtonEdge = Color(hex: "#7D2A08") ?? .brown
+
+    /// コインの側面と、表の模様の線。表の色は `brandAccent`
+    static let coinEdge = Color(hex: "#C98A12") ?? .orange
+    static let coinLine = Color(hex: "#E0A81C") ?? .orange
+
     // MARK: - Utility Functions
     
     /// 指定された背景色に対して最適なテキスト色を返す

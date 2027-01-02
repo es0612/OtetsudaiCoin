@@ -81,4 +81,26 @@ final class BrandColorsTests: XCTestCase {
         let ratio = resolved(AccessibilityColors.primaryBlue, .dark).contrastRatio(with: darkCard)
         XCTAssertGreaterThanOrEqual(ratio, 4.5, "dark のカード地 (actual: \(ratio))")
     }
+
+    // MARK: - ホーム (#149・#278)
+
+    /// ホームの文字は、明るい表示でも暗い表示でも、載る地の上で AA (4.5:1)
+    func testHomeTextColorsMeetAA() {
+        let pairs: [(String, Color, Color)] = [
+            ("帯の白い文字", .white, AccessibilityColors.homeBand),
+            ("ボタンの白い文字", .white, AccessibilityColors.brandPrimaryDark),
+            ("文字/地", AccessibilityColors.homeInk, AccessibilityColors.homePage),
+            ("文字/札", AccessibilityColors.homeInk, AccessibilityColors.cardBackgroundGrouped),
+            ("補助/地", AccessibilityColors.homeInkSoft, AccessibilityColors.homePage),
+            ("補助/札", AccessibilityColors.homeInkSoft, AccessibilityColors.cardBackgroundGrouped),
+            ("押せる文字/地", AccessibilityColors.homeAccentText, AccessibilityColors.homePage),
+            ("押せる文字/札", AccessibilityColors.homeAccentText, AccessibilityColors.cardBackgroundGrouped)
+        ]
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            for (name, text, background) in pairs {
+                let ratio = resolved(text, style).contrastRatio(with: resolved(background, style))
+                XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(style == .dark ? "dark" : "light") の \(name) (actual: \(ratio))")
+            }
+        }
+    }
 }
