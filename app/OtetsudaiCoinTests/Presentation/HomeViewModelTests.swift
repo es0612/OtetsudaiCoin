@@ -283,6 +283,21 @@ final class HomeViewModelTests: XCTestCase {
         let en = viewModel.unpaidPeriodsText(locale: Locale(identifier: "en_US"))
         XCTAssertEqual(en, "January 2026, December 2025", "rendered: \(en)")
     }
+
+    /// バナーの名前は、未払いのある子だけを登録の順に 1 回ずつ。未払いの無い子（次郎）は出さない。
+    @MainActor
+    func testUnpaidChildNamesTextListsOnlyUnpaidChildrenInOrder() {
+        let children = ["太郎", "次郎", "花子"].map { Child(id: UUID(), name: $0, themeColor: "#FF5733") }
+        viewModel.children = children
+        viewModel.unpaidPeriods = [
+            UnpaidPeriod(childId: children[2].id, month: 12, year: 2025, expectedAmount: 100),
+            UnpaidPeriod(childId: children[0].id, month: 12, year: 2025, expectedAmount: 100),
+            UnpaidPeriod(childId: children[0].id, month: 11, year: 2025, expectedAmount: 100)
+        ]
+
+        XCTAssertEqual(viewModel.unpaidChildNamesText(locale: Locale(identifier: "ja_JP")), "太郎、花子")
+        XCTAssertEqual(viewModel.unpaidChildNamesText(locale: Locale(identifier: "en_US")), "太郎 and 花子")
+    }
     
     @MainActor
     func testDismissUnpaidWarning() async {

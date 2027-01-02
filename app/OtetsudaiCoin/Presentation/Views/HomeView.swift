@@ -212,13 +212,6 @@ struct HomeView: View {
                 }
             }
 
-            if let message = viewModel.unpaidWarningMessage {
-                Text(message)
-                    .font(.caption)
-                    .foregroundColor(AccessibilityColors.homeInkSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
             if stacksBanner {
                 unpaidPeriod
                 unpaidLink
@@ -272,14 +265,15 @@ struct HomeView: View {
 
     @ViewBuilder private var unpaidPeriod: some View {
         if !viewModel.unpaidPeriods.isEmpty {
+            // 誰の、いつの分か。払い方はとなりのボタンで分かるので、文では書かない
             VStack(alignment: .leading, spacing: 2) {
-                Text("未支払い期間: ")
-                    .foregroundColor(AccessibilityColors.homeInkSoft)
-                Text(viewModel.unpaidPeriodsText())
+                Text(viewModel.unpaidChildNamesText())
                     .foregroundColor(AccessibilityColors.homeInk)
                     .fontWeight(.medium)
+                Text(viewModel.unpaidPeriodsText())
+                    .foregroundColor(AccessibilityColors.homeInkSoft)
             }
-            .font(.caption)
+            .font(.footnote)
         }
     }
 
@@ -305,6 +299,8 @@ struct HomeView: View {
                         .fill(AccessibilityColors.homePage)
                 )
             }
+            // 省いた説明の文は、読み上げでは伝える
+            .accessibilityHint(viewModel.unpaidWarningMessage ?? "")
             .accessibilityIdentifier("home_unpaid_summary_link")
         }
     }

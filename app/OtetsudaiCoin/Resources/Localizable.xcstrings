@@ -2085,16 +2085,6 @@
         }
       }
     },
-    "未支払い期間: " : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unpaid period: "
-          }
-        }
-      }
-    },
     "未来の日付には変更できません" : {
       "localizations" : {
         "en" : {

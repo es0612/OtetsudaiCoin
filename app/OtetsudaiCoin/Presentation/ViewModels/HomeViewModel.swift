@@ -274,6 +274,15 @@ class HomeViewModel: BaseViewModel {
         showUnpaidWarning = false
     }
 
+    /// 未払いバナーに出す子どもの名前。登録の順に、未払いのある子だけを並べる（ja「太郎、花子」/ en「Taro and Hanako」）。
+    func unpaidChildNamesText(locale: Locale = .current) -> String {
+        let unpaidIds = Set(unpaidPeriods.map(\.childId))
+        return children
+            .filter { unpaidIds.contains($0.id) }
+            .map(\.name)
+            .formatted(.list(type: .and).locale(locale))
+    }
+
     /// 未払いバナーに出す期間の一覧 (#301)。年月は locale に合わせる（ja「2026年10月」/ en「October 2026」）。
     /// unpaidPeriods は子どもごとの期間をつなげたものなので、年月の重複を除いて新しい順に並べる (#308)。
     func unpaidPeriodsText(locale: Locale = .current) -> String {
