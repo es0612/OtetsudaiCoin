@@ -55,27 +55,29 @@ struct HomeView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    ScrollView {
-                        VStack(spacing: AppSpacing.lg) {
-                            HomeHeaderView(totalCoins: viewModel.familySummary.totalCoins) {
-                                NotificationCenter.default.post(name: .navigateToRecord, object: nil)
-                            }
-
+                    ScrollViewReader { proxy in
+                        ScrollView {
                             VStack(spacing: AppSpacing.lg) {
-                                // 未支払い警告バナー
-                                if viewModel.showUnpaidWarning {
-                                    unpaidWarningBanner
+                                HomeHeaderView(totalCoins: viewModel.familySummary.totalCoins) {
+                                    NotificationCenter.default.post(name: .navigateToRecord, object: nil)
                                 }
 
-                                childrenListView
+                                VStack(spacing: AppSpacing.lg) {
+                                    // 未支払い警告バナー
+                                    if viewModel.showUnpaidWarning {
+                                        unpaidWarningBanner
+                                    }
+
+                                    childrenListView(scrollTo: { scrollToOpenCard(of: $0, with: proxy) })
+                                }
+                                .padding(.horizontal, DeviceInfo.contentPadding)
+                                .padding(.bottom, AppSpacing.xxl)
+                                .frame(maxWidth: DeviceInfo.ipadMaxContentWidth)
+                                .frame(maxWidth: .infinity)
+                                .background(AccessibilityColors.homePage)
                             }
-                            .padding(.horizontal, DeviceInfo.contentPadding)
-                            .padding(.bottom, AppSpacing.xxl)
-                            .frame(maxWidth: DeviceInfo.ipadMaxContentWidth)
-                            .frame(maxWidth: .infinity)
                             .background(AccessibilityColors.homePage)
                         }
-                        .background(AccessibilityColors.homePage)
                     }
                     // 時計の後ろと、下に引っぱったときの上の余白も、帯の色でつなげる
                     .background(alignment: .top) {
@@ -128,7 +130,20 @@ struct HomeView: View {
         viewModel.selectedChild?.id == child.id || viewModel.children.count == 1
     }
 
-    private var childrenListView: some View {
+    /// 開いた札の 2 つのボタンが下のタブに隠れるときだけ、見える所まで送る。
+    /// 大きい文字やお知らせがあるときに起きる。もう見えていれば動かない
+    private func scrollToOpenCard(of child: Child, with proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            // 札が開いた後の高さで位置を決めるため、開く動きが終わるのを待つ
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 50 : 320))
+            guard viewModel.selectedChild?.id == child.id else { return }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
+                proxy.scrollTo(child.id)
+            }
+        }
+    }
+
+    private func childrenListView(scrollTo: @escaping (Child) -> Void) -> some View {
         // iPad の広い画面では 2 列に並ぶ
         LazyVGrid(
             columns: [GridItem(.adaptive(minimum: 300), spacing: AppSpacing.lg, alignment: .top)],
@@ -139,7 +154,10 @@ struct HomeView: View {
                     child: child,
                     summary: viewModel.familySummary.summary(for: child.id),
                     isOpen: isOpen(child),
-                    onSelect: { viewModel.selectChild(child) },
+                    onSelect: {
+                        viewModel.selectChild(child)
+                        scrollTo(child)
+                    },
                     entries: { entries(for: child) }
                 )
             }
