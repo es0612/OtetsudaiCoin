@@ -109,7 +109,7 @@ struct SkeletonViews {
             VStack(spacing: AppSpacing.lg) {
                 HomeBandShape()
                     .fill(AccessibilityColors.homeBand)
-                    .frame(height: 320)
+                    .frame(height: 390)
                     .background(alignment: .top) {
                         AccessibilityColors.homeBand
                             .frame(height: 200)

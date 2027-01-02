@@ -18,28 +18,34 @@ struct HomeBandShape: Shape {
     }
 }
 
-/// ホームの上の帯。今月、家族でためたコインと瓶 (#149)
+/// ホームの上の帯。今月、家族でためたコインと瓶、その下に「きょうの お手伝いを つける」(#149)
 struct HomeHeaderView: View {
     let totalCoins: Int
+    let onRecord: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    /// iPad の広い画面では、瓶と数字を大きくする
+    private var isLarge: Bool { DeviceInfo.isIPad && horizontalSizeClass == .regular }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text("今月、かぞくで ためた")
-                .font(.system(.headline, design: .rounded).weight(.heavy))
-            CoinAmountText(amount: totalCoins, baseSize: 58)
-                // 帯はホームの見出しを兼ねる。文字が最大でも、下の子どもの札が見えるようにする
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            if !typeSize.isAccessibilitySize {
-                CoinJarView(coinCount: CoinPile.inJar(amount: totalCoins))
-                    .padding(.top, AppSpacing.md)
+        VStack(spacing: AppSpacing.xl) {
+            total
+            // お知らせが出ていても、子どもが増えても、主役のボタンはいつも同じ場所にある
+            Button(action: onRecord) {
+                HStack(spacing: 10) {
+                    Image(systemName: "plus.circle.fill")
+                    Text("きょうの お手伝いを つける")
+                        .minimumScaleFactor(0.8)
+                }
             }
+            .buttonStyle(HomePrimaryButtonStyle())
+            .accessibilityIdentifier("home_record_button")
+            .frame(maxWidth: 480)
+            .padding(.horizontal, DeviceInfo.contentPadding)
         }
-        .foregroundColor(.white)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, AppSpacing.xl)
         .padding(.top, AppSpacing.md)
-        .padding(.bottom, 40)
+        .padding(.bottom, 44)
         .frame(maxWidth: .infinity)
         .background {
             ZStack {
@@ -47,6 +53,23 @@ struct HomeHeaderView: View {
                 HomeBandShape().fill(AccessibilityColors.homeBand)
             }
         }
+    }
+
+    private var total: some View {
+        VStack(spacing: 0) {
+            Text("今月、かぞくで ためた")
+                .font(.system(isLarge ? .title2 : .headline, design: .rounded).weight(.heavy))
+            CoinAmountText(amount: totalCoins, baseSize: isLarge ? 84 : 58)
+                // 帯はホームの見出しを兼ねる。文字が最大でも、下の子どもの札が見えるようにする
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            if !typeSize.isAccessibilitySize {
+                CoinJarView(coinCount: CoinPile.inJar(amount: totalCoins), scale: isLarge ? 1.5 : 1)
+                    .padding(.top, AppSpacing.md)
+            }
+        }
+        .foregroundColor(.white)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, AppSpacing.xl)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("home_family_total")
@@ -209,19 +232,19 @@ struct HomeEntryLabel: View {
     }
 }
 
-/// ホームの主役のボタン。下のふちが、押すと沈む
+/// ホームの主役のボタン。帯の上に白く浮き、押すと沈む
 struct HomePrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let depth: CGFloat = configuration.isPressed ? 1 : 5
         return configuration.label
             .font(.system(.title3, design: .rounded).weight(.heavy))
-            .foregroundColor(.white)
+            .foregroundColor(AccessibilityColors.brandPrimaryDark)
             .padding(.horizontal, AppSpacing.lg)
             .padding(.vertical, AppSpacing.md)
             .frame(maxWidth: .infinity, minHeight: 60)
             .background(
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(AccessibilityColors.brandPrimaryDark)
+                    .fill(.white)
                     .background(
                         RoundedRectangle(cornerRadius: 30, style: .continuous)
                             .fill(AccessibilityColors.homeButtonEdge)

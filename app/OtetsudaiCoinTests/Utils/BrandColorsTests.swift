@@ -88,7 +88,7 @@ final class BrandColorsTests: XCTestCase {
     func testHomeTextColorsMeetAA() {
         let pairs: [(String, Color, Color)] = [
             ("帯の白い文字", .white, AccessibilityColors.homeBand),
-            ("ボタンの白い文字", .white, AccessibilityColors.brandPrimaryDark),
+            ("白いボタンの文字", AccessibilityColors.brandPrimaryDark, .white),
             ("文字/地", AccessibilityColors.homeInk, AccessibilityColors.homePage),
             ("文字/札", AccessibilityColors.homeInk, AccessibilityColors.cardBackgroundGrouped),
             ("補助/地", AccessibilityColors.homeInkSoft, AccessibilityColors.homePage),

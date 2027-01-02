@@ -57,7 +57,9 @@ struct HomeView: View {
                 } else {
                     ScrollView {
                         VStack(spacing: AppSpacing.lg) {
-                            HomeHeaderView(totalCoins: viewModel.familySummary.totalCoins)
+                            HomeHeaderView(totalCoins: viewModel.familySummary.totalCoins) {
+                                NotificationCenter.default.post(name: .navigateToRecord, object: nil)
+                            }
 
                             VStack(spacing: AppSpacing.lg) {
                                 // 未支払い警告バナー
@@ -66,18 +68,6 @@ struct HomeView: View {
                                 }
 
                                 childrenListView
-
-                                Button {
-                                    NotificationCenter.default.post(name: .navigateToRecord, object: nil)
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        Image(systemName: "plus.circle.fill")
-                                        Text("きょうの お手伝いを つける")
-                                            .minimumScaleFactor(0.8)
-                                    }
-                                }
-                                .buttonStyle(HomePrimaryButtonStyle())
-                                .accessibilityIdentifier("home_record_button")
                             }
                             .padding(.horizontal, DeviceInfo.contentPadding)
                             .padding(.bottom, AppSpacing.xxl)
@@ -206,76 +196,41 @@ struct HomeView: View {
             .onAppear { Task { await vm.loadMonth() } }
     }
 
+    /// 大きい文字では、横に並べると 1 行 2〜3 文字の細い列になるので、縦に積む
+    private var stacksBanner: Bool { typeSize >= .xxLarge }
+
     private var unpaidWarningBanner: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Image(systemName: "bell.badge.fill")
-                    .foregroundColor(AccessibilityColors.homeAccentText)
-                    .font(.title3)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("未支払いのお小遣いがあります")
-                        .font(.subheadline)
-                        .foregroundColor(AccessibilityColors.homeInk)
-                        .fontWeight(.semibold)
-
-                    if let message = viewModel.unpaidWarningMessage {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundColor(AccessibilityColors.homeInkSoft)
-                    }
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            if stacksBanner {
+                unpaidTitle
+                unpaidAmount
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    unpaidTitle
+                    Spacer(minLength: AppSpacing.sm)
+                    unpaidAmount
                 }
-
-                Spacer()
-
-                Text("\(viewModel.totalUnpaidAmount)コイン")
-                    .font(.headline)
-                    .fontWeight(.bold)
-                    .foregroundColor(AccessibilityColors.homeAccentText)
             }
 
-            if !viewModel.unpaidPeriods.isEmpty {
+            if let message = viewModel.unpaidWarningMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundColor(AccessibilityColors.homeInkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if stacksBanner {
+                unpaidPeriod
+                unpaidLink
+            } else {
                 HStack {
-                    Text("未支払い期間: ")
-                        .font(.caption)
-                        .foregroundColor(AccessibilityColors.homeInkSoft)
-
-                    Text(viewModel.unpaidPeriodsText())
-                        .font(.caption)
-                        .foregroundColor(AccessibilityColors.homeInk)
-                        .fontWeight(.medium)
-
-                    Spacer()
-                }
-            }
-            
-            HStack {
-                Spacer()
-
-                if let targetChild = viewModel.selectedChild
-                    ?? viewModel.unpaidPeriods.first.flatMap({ period in
-                        viewModel.children.first { $0.id == period.childId }
-                    }) {
-                    let initialMonth = (viewModel.unpaidPeriods.first { $0.childId == targetChild.id }?.date) ?? Date()
-                    NavigationLink(destination: monthlySummaryView(for: targetChild, initialMonth: initialMonth)) {
-                        HStack(spacing: 6) {
-                            Text("お小遣いを確認")
-                                .font(.subheadline)
-                                .fontWeight(.medium)
-                            Image(systemName: "arrow.right").font(.caption)
-                        }
-                        .foregroundColor(AccessibilityColors.homeAccentText)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: AppRadius.medium)
-                                .fill(AccessibilityColors.homePage)
-                        )
-                    }
-                    .accessibilityIdentifier("home_unpaid_summary_link")
+                    unpaidPeriod
+                    Spacer(minLength: AppSpacing.sm)
+                    unpaidLink
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(AppSpacing.lg)
         .background(
             RoundedRectangle(cornerRadius: AppRadius.xLarge)
@@ -292,6 +247,65 @@ struct HomeView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home_unpaid_banner")
     }
+
+    private var unpaidTitle: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            // 最大の文字では、題名の幅を広く取る
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "bell.badge.fill")
+                    .foregroundColor(AccessibilityColors.homeAccentText)
+            }
+            Text("未支払いのお小遣いがあります")
+                .foregroundColor(AccessibilityColors.homeInk)
+                .fontWeight(.semibold)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline)
+    }
+
+    private var unpaidAmount: some View {
+        Text("\(viewModel.totalUnpaidAmount)コイン")
+            .font(.headline)
+            .fontWeight(.bold)
+            .foregroundColor(AccessibilityColors.homeAccentText)
+    }
+
+    @ViewBuilder private var unpaidPeriod: some View {
+        if !viewModel.unpaidPeriods.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("未支払い期間: ")
+                    .foregroundColor(AccessibilityColors.homeInkSoft)
+                Text(viewModel.unpaidPeriodsText())
+                    .foregroundColor(AccessibilityColors.homeInk)
+                    .fontWeight(.medium)
+            }
+            .font(.caption)
+        }
+    }
+
+    @ViewBuilder private var unpaidLink: some View {
+        if let targetChild = viewModel.selectedChild
+            ?? viewModel.unpaidPeriods.first.flatMap({ period in
+                viewModel.children.first { $0.id == period.childId }
+            }) {
+            let initialMonth = (viewModel.unpaidPeriods.first { $0.childId == targetChild.id }?.date) ?? Date()
+            NavigationLink(destination: monthlySummaryView(for: targetChild, initialMonth: initialMonth)) {
+                HStack(spacing: 6) {
+                    Text("お小遣いを確認")
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                    Image(systemName: "arrow.right").font(.caption)
+                }
+                .foregroundColor(AccessibilityColors.homeAccentText)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .background(
+                    RoundedRectangle(cornerRadius: AppRadius.medium)
+                        .fill(AccessibilityColors.homePage)
+                )
+            }
+            .accessibilityIdentifier("home_unpaid_summary_link")
+        }
+    }
 }
-
-

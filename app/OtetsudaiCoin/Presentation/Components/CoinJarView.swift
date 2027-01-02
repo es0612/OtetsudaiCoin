@@ -26,6 +26,8 @@ struct CoinJarView: View {
     let coinCount: Int
     /// 瓶のふち。帯の上では白、地の上では帯の色
     var outline: Color = .white
+    /// iPad は大きくする
+    var scale: CGFloat = 1
 
     static let size = CGSize(width: 232, height: 148)
     private static let coinsPerRow = 6
@@ -33,29 +35,31 @@ struct CoinJarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shownCount = 0
 
-    private var glass: RoundedRectangle { RoundedRectangle(cornerRadius: 34, style: .continuous) }
+    private var size: CGSize { CGSize(width: Self.size.width * scale, height: Self.size.height * scale) }
+    private var glass: RoundedRectangle { RoundedRectangle(cornerRadius: 34 * scale, style: .continuous) }
 
     var body: some View {
         ZStack(alignment: .top) {
             glass.fill(outline.opacity(0.16))
             ZStack {
                 ForEach(0..<shownCount, id: \.self) { index in
-                    CoinView()
+                    let position = Self.position(of: index)
+                    CoinView(width: 40 * scale)
                         .rotationEffect(.degrees(Self.angle(of: index)))
-                        .position(Self.position(of: index))
+                        .position(x: position.x * scale, y: position.y * scale)
                         .transition(transition(of: index))
                 }
             }
-            .frame(width: Self.size.width, height: Self.size.height)
+            .frame(width: size.width, height: size.height)
             .clipShape(glass)
-            glass.strokeBorder(outline, lineWidth: 5)
+            glass.strokeBorder(outline, lineWidth: 5 * scale)
             Capsule()
                 .fill(outline)
-                .frame(width: Self.size.width - 36, height: 20)
-                .offset(y: -9)
+                .frame(width: size.width - 36 * scale, height: 20 * scale)
+                .offset(y: -9 * scale)
         }
-        .frame(width: Self.size.width, height: Self.size.height)
-        .padding(.top, 9)
+        .frame(width: size.width, height: size.height)
+        .padding(.top, 9 * scale)
         .accessibilityHidden(true)
         .onAppear { show(coinCount) }
         .onChange(of: coinCount) { _, count in show(count) }
@@ -72,7 +76,7 @@ struct CoinJarView: View {
 
     private func transition(of index: Int) -> AnyTransition {
         guard !reduceMotion else { return .identity }
-        return .offset(y: -Self.size.height)
+        return .offset(y: -size.height)
             .combined(with: .opacity)
             .animation(.spring(duration: 0.5, bounce: 0.25).delay(Double(index) * 0.02))
     }
