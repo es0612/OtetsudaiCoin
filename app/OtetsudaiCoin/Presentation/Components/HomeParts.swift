@@ -45,7 +45,7 @@ struct HomeHeaderView: View {
             .padding(.horizontal, DeviceInfo.contentPadding)
         }
         .padding(.top, AppSpacing.md)
-        .padding(.bottom, 44)
+        .padding(.bottom, 38)
         .frame(maxWidth: .infinity)
         .background {
             ZStack {
@@ -212,12 +212,16 @@ struct HomeChildCard<Entries: View>: View {
 struct HomeEntryLabel: View {
     let icon: String
     let title: LocalizedStringKey
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: icon)
+            // 英語の「Monthly Summary」も、ふつうの文字では 1 行に収める
             Text(title)
                 .multilineTextAlignment(.leading)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(0.75)
         }
         .font(.system(.subheadline, design: .rounded).weight(.heavy))
         .foregroundColor(AccessibilityColors.homeAccentText)

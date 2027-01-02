@@ -219,7 +219,7 @@ struct HomeView: View {
                 HStack {
                     unpaidPeriod
                     Spacer(minLength: AppSpacing.sm)
-                    unpaidLink
+                    unpaidLink.layoutPriority(1)
                 }
             }
         }
@@ -270,7 +270,8 @@ struct HomeView: View {
                 Text(viewModel.unpaidChildNamesText())
                     .foregroundColor(AccessibilityColors.homeInk)
                     .fontWeight(.medium)
-                Text(viewModel.unpaidPeriodsText())
+                // 「2026年」と「11月」の間で折れないように、つなぐ文字をはさむ
+                Text(viewModel.unpaidPeriodsText().replacingOccurrences(of: "年", with: "年\u{2060}"))
                     .foregroundColor(AccessibilityColors.homeInkSoft)
             }
             .font(.footnote)
@@ -288,6 +289,7 @@ struct HomeView: View {
                     Text("お小遣いを確認")
                         .font(.subheadline)
                         .fontWeight(.medium)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     Image(systemName: "arrow.right").font(.caption)
                 }
                 .foregroundColor(AccessibilityColors.homeAccentText)
